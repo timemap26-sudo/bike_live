@@ -1,1 +1,61 @@
-# bike_live
+# 壓車 Bike Live
+
+用 iPad 前鏡頭玩的第一人稱機車遊戲。坐在 iPad 前面，身體往哪邊倒，車就往哪邊騎。
+
+**直接玩：** <https://timemap26-sudo.github.io/bike_live/>（請用 Safari 開啟，並允許使用相機）
+
+## 怎麼玩
+
+| 動作 | 效果 |
+| --- | --- |
+| 身體左右倒，或轉動手上的「把手」 | 轉彎、閃車 |
+| 往前趴 | 衝刺，會消耗電力 |
+| 往後坐 | 煞車 |
+| 雙手抬過肩膀 | 跳過施工圍欄 |
+
+- 每 900 公尺有一個檢查站，通過會加時間並換場景：老街黃昏、東海岸、茶山晨霧、夜市。
+- 貼著車子超過去有加分，連續貼車會累積連擊。珍珠奶茶可以補電力。
+- 撞車會掉速度，並少 3 秒。時間歸零就結束。
+
+### 擺設
+
+- **架在桌上（建議）**：iPad 橫放立好，人坐在約一個手臂遠，頭和兩邊肩膀都要入鏡。
+- **雙手拿著**：把 iPad 當成把手左右轉，跳躍按螢幕上的按鈕。請先鎖定螢幕旋轉。
+- 如果有開「人物置中」（Center Stage），請在控制中心關掉，不然鏡頭會自己追著人跑，動作會變得不明顯。
+- 想要全螢幕：Safari 的分享選單 →「加入主畫面」。
+- 沒有鏡頭也能玩：選單裡的「改用手指玩」，或用鍵盤方向鍵加空白鍵。
+
+## 隱私
+
+影像只在裝置上辨識，不會錄影、不會存檔，也不會上傳。所有程式與模型都放在這個 repo，頁面的 CSP 也禁止連到其他網站。
+
+## 開發
+
+沒有建置步驟，都是原生 ES modules。
+
+```bash
+npm start
+```
+
+開啟 <http://localhost:8080>。相機只能在 `localhost` 或 https 使用，所以要在 iPad 上測試請用部署後的網址。
+
+```bash
+npm test
+```
+
+| 檔案 | 內容 |
+| --- | --- |
+| `js/control.js` | 身體關鍵點 → 轉向、衝刺、煞車、跳躍（手感門檻都在這裡） |
+| `js/game.js` | 規則、物理、車流 |
+| `js/pose.js` | 相機與 MediaPipe |
+| `js/world.js`、`scenery.js`、`models.js`、`build.js` | three.js 畫面、街景、車輛模型 |
+| `js/audio.js` | 即時合成的音效 |
+| `js/main.js` | 流程、HUD、輸入 |
+
+`fonts/lubrifont-subset.woff2` 只包含介面用到的字。介面或招牌加了新的字，要重新產生子集，否則新字會改用系統字型。
+
+## 第三方授權
+
+- [three.js](https://threejs.org) 0.188.0，MIT
+- [MediaPipe Tasks Vision](https://developers.google.com/mediapipe) 0.10.21 與 Pose Landmarker Lite，Apache-2.0
+- [WDXL Lubrifont TC](https://fonts.google.com/specimen/WDXL+Lubrifont+TC)，SIL Open Font License 1.1
