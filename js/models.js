@@ -43,42 +43,53 @@ function bus() {
   return { lit, glow, shadow: [2.9, 10.9] };
 }
 
-/** 速克達。車頭朝 -z；rider 決定要不要有人。 */
-export function addScooter(b, g, paint, rider) {
-  for (const z of [-0.62, 0.6]) { b.cyl(0, 0.14, z, 0.25, 0.13, TYRE, { rz: Math.PI / 2, n: 12 }); b.cyl(0, 0.13, z, 0.12, 0.15, CHROME, { rz: Math.PI / 2, n: 8 }); }
-  b.box(0, 0.28, -0.08, 0.34, 0.1, 0.62, DARK).box(0, 0.3, -0.42, 0.42, 0.62, 0.12, paint, 0.22);
-  b.box(0, 0.36, 0.45, 0.36, 0.36, 0.78, paint).box(0, 0.72, 0.36, 0.32, 0.11, 0.84, DARK);
-  b.box(0, 0.5, -0.62, 0.2, 0.1, 0.42, paint, -0.15);
-  b.rod([0, 0.6, -0.5], [0, 1.0, -0.42], 0.035, CHROME).rod([-0.32, 1.02, -0.36], [0.32, 1.02, -0.36], 0.024, DARK);
-  b.box(0, 0.9, -0.46, 0.26, 0.17, 0.16, paint);
-  for (const s of [-1, 1]) { b.rod([s * 0.24, 1.02, -0.38], [s * 0.34, 1.2, -0.42], 0.01, DARK); b.box(s * 0.36, 1.18, -0.42, 0.13, 0.09, 0.02, DARK); }
-  b.box(0, 0.42, 0.88, 0.17, 0.12, 0.02, '#f4f4ee');
-  g?.box(0, 0.6, 0.85, 0.24, 0.08, 0.03, '#ff2a1c');
-  if (!rider) return;
-  const { jacket, helmet, bag } = rider;
-  b.box(0, 0.8, 0.22, 0.4, 0.56, 0.26, jacket, -0.1).box(0, 1.28, 0.2, 0.46, 0.14, 0.26, jacket);
-  b.cyl(0, 1.38, 0.19, 0.07, 0.12, '#c99a78');
-  b.ball(0, 1.58, 0.17, 0.17, helmet, 1, 2).box(0, 1.52, 0.02, 0.24, 0.13, 0.06, GLASS);
-  b.cyl(0, 1.475, 0.17, 0.168, 0.05, DARK, { n: 18 }).box(0, 1.55, 0.17, 0.07, 0.206, 0.31, bag ?? DARK);
+function van() { // 載衝浪板的廂型車
+  const { lit, glow } = parts(), paint = '#2f8f95', cream = '#f6efdc';
+  lit.box(0, 0.35, 0, 1.86, 0.8, 4.5, paint).box(0, 1.15, 0.05, 1.8, 0.62, 4.3, GLASS).box(0, 1.77, 0.05, 1.84, 0.22, 4.4, cream).box(0, 1.08, 0, 1.89, 0.1, 4.52, cream);
+  for (const s of [-1, 1]) for (const z of [-1.2, 0.2, 1.5, 2.12]) lit.box(s * 0.9, 1.15, z, 0.05, 0.62, 0.14, cream);
+  for (const s of [-1, 1]) lit.box(s * 0.84, 1.15, 2.2, 0.16, 0.62, 0.06, cream);
+  lit.box(0, 0.3, 2.28, 1.8, 0.18, 0.1, CHROME).box(0, 0.6, 2.27, 0.5, 0.16, 0.03, '#f4f4ee');
+  for (const [x, c] of [[-0.42, '#ffd21f'], [0.12, '#fffaf0'], [0.55, '#e8472b']]) lit.egg(x, 2.12, 0, 0.25, 0.05, 1.75, c).box(x, 2.14, 1.4, 0.03, 0.17, 0.22, DARK);
+  wheels(lit, 0.82, [-1.4, 1.4]);
+  tail(glow, 0.8, 0.72, 2.27, 0.16, 0.3);
+  return { lit, glow, shadow: [2.2, 5] };
+}
+
+/** 重機。車頭朝 -z；rider 決定騎士的裝扮。 */
+export function addBike(b, g, paint, { jacket, helmet, stripe = '#fff4e4' }) {
+  const tyre = (z, w) => { b.cyl(0, 0.33 - w / 2, z, 0.33, w, TYRE, { rz: Math.PI / 2, n: 20 }).cyl(0, 0.33 - (w + 0.02) / 2, z, 0.21, w + 0.02, '#3a3f44', { rz: Math.PI / 2, n: 16 }).cyl(0, 0.33 - (w + 0.05) / 2, z, 0.06, w + 0.05, CHROME, { rz: Math.PI / 2, n: 10 }); };
+  tyre(-0.78, 0.13); tyre(0.74, 0.21);
   for (const s of [-1, 1]) {
-    b.rod([s * 0.23, 1.33, 0.16], [s * 0.33, 1.08, -0.06], 0.055, jacket).rod([s * 0.33, 1.08, -0.06], [s * 0.28, 1.04, -0.34], 0.045, jacket);
-    b.ball(s * 0.28, 1.04, -0.36, 0.055, DARK, 1, 0);
-    b.rod([s * 0.12, 0.84, 0.2], [s * 0.16, 0.74, -0.2], 0.075, '#33424d').rod([s * 0.16, 0.74, -0.2], [s * 0.14, 0.4, -0.18], 0.06, '#33424d');
-    b.box(s * 0.14, 0.36, -0.22, 0.1, 0.08, 0.25, DARK);
+    b.cyl(s * 0.085, 0.32, -0.78, 0.16, 0.012, CHROME, { rz: Math.PI / 2, n: 18 });                         // 碟盤
+    b.rod([s * 0.115, 0.33, -0.78], [s * 0.115, 0.95, -0.5], 0.028, '#c9a24a', 10);                           // 金色前叉
+    b.rod([s * 0.13, 0.33, 0.74], [s * 0.11, 0.42, 0.18], 0.035, '#4a5056', 8);                              // 搖臂
+    b.box(s * 0.13, 0.52, -0.36, 0.1, 0.36, 0.52, paint, -0.25);                                             // 側殼
+    b.rod([s * 0.08, 0.98, -0.42], [s * 0.36, 0.96, -0.32], 0.018, DARK, 8).box(s * 0.36, 1.1, -0.42, 0.15, 0.08, 0.03, DARK).rod([s * 0.2, 1.0, -0.42], [s * 0.34, 1.13, -0.43], 0.009, DARK, 5);
   }
-  if (bag) b.box(0, 0.9, 0.52, 0.42, 0.42, 0.36, bag);
+  b.box(0, 0.36, -0.08, 0.32, 0.34, 0.48, '#4a5056').box(0, 0.3, -0.1, 0.24, 0.1, 0.4, '#30363a');            // 引擎
+  for (let i = 0; i < 4; i++) b.box(0, 0.44 + i * 0.055, -0.1, 0.35, 0.02, 0.4, '#6d757b');
+  b.ball(0, 0.86, -0.14, 0.21, paint, 0.75, 2).box(0, 0.72, -0.1, 0.3, 0.16, 0.5, paint).ball(0, 0.88, -0.27, 0.17, paint, 0.75, 2); // 油箱
+  b.box(0, 0.78, 0.26, 0.26, 0.08, 0.42, DARK).box(0, 0.8, 0.62, 0.2, 0.13, 0.42, paint, 0.22).box(0, 0.93, 0.66, 0.17, 0.05, 0.3, DARK, 0.22);
+  b.box(0, 0.78, -0.62, 0.26, 0.28, 0.2, paint, 0.3).box(0, 1.03, -0.56, 0.22, 0.16, 0.03, GLASS, 0.6).box(0, 0.6, -0.78, 0.16, 0.05, 0.5, paint);
+  b.rod([0.17, 0.32, 0.1], [0.2, 0.62, 0.82], 0.062, '#a9b1b6', 12).rod([0.2, 0.61, 0.8], [0.205, 0.65, 0.9], 0.066, DARK, 12); // 排氣管
+  b.box(0, 0.5, 0.98, 0.16, 0.1, 0.02, '#f4f4ee', 0.3).rod([0, 0.8, 0.8], [0, 0.52, 0.98], 0.012, DARK, 5);
+  g?.box(0, 0.86, 0.84, 0.19, 0.055, 0.03, '#ff2a1c');
+  // 騎士：上身前傾，膝蓋夾著油箱
+  b.rod([0, 0.95, 0.24], [0, 1.3, -0.02], 0.185, jacket, 12).ball(0, 1.3, -0.02, 0.2, jacket, 0.85, 2).box(0, 0.86, 0.26, 0.36, 0.16, 0.28, '#23272b');
+  b.ball(0, 1.24, 0.12, 0.12, jacket, 1.3, 2).rod([0, 1.0, 0.41], [0, 1.24, 0.24], 0.035, stripe, 8);
+  b.ball(0, 1.53, -0.12, 0.165, helmet, 1.05, 2).box(0, 1.47, -0.26, 0.23, 0.12, 0.07, GLASS).box(0, 1.49, -0.12, 0.06, 0.215, 0.29, stripe).cyl(0, 1.38, -0.11, 0.135, 0.05, DARK, { n: 16 });
+  for (const s of [-1, 1]) {
+    b.ball(s * 0.2, 1.3, -0.03, 0.095, jacket, 1, 1).rod([s * 0.21, 1.3, -0.04], [s * 0.36, 1.1, -0.12], 0.06, jacket, 8).rod([s * 0.36, 1.1, -0.12], [s * 0.32, 1.0, -0.32], 0.05, stripe, 8).ball(s * 0.32, 1.0, -0.33, 0.056, DARK, 1, 1);
+    b.rod([s * 0.13, 0.88, 0.22], [s * 0.24, 0.74, -0.18], 0.085, '#23272b', 8).rod([s * 0.24, 0.74, -0.18], [s * 0.2, 0.42, 0.14], 0.065, '#23272b', 8).box(s * 0.2, 0.32, 0.08, 0.1, 0.12, 0.27, DARK);
+  }
 }
 const RIDERS = [
-  ['#d7dcda', { jacket: '#3e7a5e', helmet: '#f1efe6' }], ['#c6402f', { jacket: '#e3dfd2', helmet: '#c6402f', bag: '#ec6aa0' }],
-  ['#3f6f96', { jacket: '#54483d', helmet: '#e8c33f' }], ['#efe9da', { jacket: '#a9442f', helmet: '#2b2f33' }],
-  ['#4d5358', { jacket: '#e08a2e', helmet: '#f1efe6', bag: '#36a876' }], ['#7fb0a5', { jacket: '#4b5b86', helmet: '#d8d8d2' }],
+  ['#2458a6', { jacket: '#2b3036', helmet: '#f1efe6', stripe: '#2458a6' }], ['#4f9a3c', { jacket: '#30363a', helmet: '#4f9a3c', stripe: '#17191c' }],
+  ['#e9ecea', { jacket: '#7b2f28', helmet: '#e9ecea', stripe: '#c8472f' }], ['#ef7a1a', { jacket: '#3a4148', helmet: '#22262a', stripe: '#ef7a1a' }],
+  ['#3b4146', { jacket: '#4a5560', helmet: '#d8d8d2', stripe: '#8d979c' }], ['#e0b23b', { jacket: '#22262a', helmet: '#e0b23b', stripe: '#fffaf0' }],
 ];
-function scooter(i) {
-  const { lit, glow } = parts(); addScooter(lit, glow, RIDERS[i][0], RIDERS[i][1]); return { lit, glow, shadow: [0.8, 2] };
-}
-export function hero() {
-  const { lit, glow } = parts(); addScooter(lit, glow, '#ffd21f', { jacket: '#d43d2a', helmet: '#1559a8', bag: '#fff4e4' }); return { lit, glow, shadow: [0.8, 2] };
-}
+const bike = (paint, rider) => { const { lit, glow } = parts(); addBike(lit, glow, paint, rider); return { lit, glow, shadow: [0.85, 2.3] }; };
+export const hero = () => bike('#c8281e', { jacket: '#1f2327', helmet: '#c8281e' });
 function cone() {
   const { lit, glow } = parts();
   lit.box(0, 0, 0, 0.46, 0.05, 0.46, DARK).cyl(0, 0.05, 0, 0.17, 0.7, '#ff5a1f', { top: 0.18, n: 12 });
@@ -104,6 +115,6 @@ export const MODELS = {
   taxi: () => [sedan('#ffc21a', true)],
   car: () => CAR_PAINT.map((c) => sedan(c)),
   truck: () => [truck()], bus: () => [bus()],
-  scooter: () => RIDERS.map((_, i) => scooter(i)),
+  van: () => [van()], bike: () => RIDERS.map((r) => bike(...r)),
   cone: () => [cone()], barrier: () => [barrier()], tea: () => [teaCup()],
 };

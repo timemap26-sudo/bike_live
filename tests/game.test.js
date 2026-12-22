@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, autopilot, KINDS, STAGE, CRUISE, TURBO, LANES } from '../js/game.js';
+import { ZONES, gearing, Game, autopilot, KINDS, STAGE, CRUISE, TURBO, LANES } from '../js/game.js';
 
 const seeded = (a) => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const DT = 1 / 60, idle = { steer: 0, pace: 0, jump: false };
@@ -43,14 +43,19 @@ test('貼近超車加分並累積連擊', () => {
 test('通過檢查站加時間並換場景', () => {
   const g = empty(); g.s = STAGE - 10; g.time = 20; g.add('gate', 0, STAGE);
   const gate = run(g, 2).find((e) => e.type === 'gate');
-  assert.equal(gate.zone.id, 'coast'); assert.ok(g.time > 40);
+  assert.equal(gate.zone.id, ZONES[1].id); assert.ok(g.time > 35);
+});
+test('檔位隨車速上升，轉速在範圍內', () => {
+  let last = 1;
+  for (let v = 0; v <= TURBO; v += 0.5) { const { gear, rpm } = gearing(v); assert.ok(gear >= last && rpm >= 0 && rpm <= 1); last = gear; }
+  assert.equal(last, 6);
 });
 test('時間到就結束', () => { const g = empty(); assert.equal(run(g, 46).at(-1).type, 'over'); assert.ok(g.over); });
 test('車流不會互相穿過，自動駕駛能過至少一關', () => {
   let cleared = 0;
   for (let seed = 1; seed <= 20; seed++) {
     const g = new Game(seeded(seed));
-    for (let i = 0; i < 60 * 240 && !g.over; i++) {
+    for (let i = 0; i < 60 * 600 && !g.over; i++) {
       g.update(DT, autopilot(g));
       if (i % 30) continue;
       const cars = g.entities.filter((e) => KINDS[e.kind].moving && !e.hit);

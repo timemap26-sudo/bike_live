@@ -1,4 +1,6 @@
 // 全部用 Web Audio 即時合成，沒有音檔。
+import { gearing } from './game.js';
+
 export class Sound {
   constructor() { this.muted = false; }
   start() { // 必須在點擊事件裡呼叫
@@ -12,21 +14,25 @@ export class Sound {
     this.engineGain = c.createGain(); this.engineGain.gain.value = 0;
     this.engineFilter = c.createBiquadFilter(); this.engineFilter.type = 'lowpass'; this.engineFilter.Q.value = 4;
     this.engineFilter.connect(this.engineGain).connect(this.master);
-    this.oscs = [['sawtooth', 1, 0.5], ['square', 0.5, 0.35], ['sawtooth', 2.02, 0.12]].map(([type, ratio, level]) => {
+    this.oscs = [['sawtooth', 1, 0.45], ['square', 0.5, 0.42], ['sawtooth', 1.5, 0.2], ['sawtooth', 2.02, 0.14]].map(([type, ratio, level]) => {
       const o = c.createOscillator(), g = c.createGain(); o.type = type; g.gain.value = level; o.connect(g).connect(this.engineFilter); o.start(); return [o, ratio];
     });
     const wind = c.createBufferSource(); wind.buffer = buffer; wind.loop = true;
     this.windFilter = c.createBiquadFilter(); this.windFilter.type = 'bandpass'; this.windFilter.Q.value = 0.5;
     this.windGain = c.createGain(); this.windGain.gain.value = 0; wind.connect(this.windFilter).connect(this.windGain).connect(this.master); wind.start();
+    // 海浪：低頻噪音，音量緩慢起伏
+    const sea = c.createBufferSource(), low = c.createBiquadFilter(), swell = c.createGain(), lfo = c.createOscillator(), depth = c.createGain();
+    sea.buffer = buffer; sea.loop = true; sea.playbackRate.value = 0.7; low.type = 'lowpass'; low.frequency.value = 520; swell.gain.value = 0.09; lfo.frequency.value = 0.14; depth.gain.value = 0.07;
+    lfo.connect(depth).connect(swell.gain); sea.connect(low).connect(swell).connect(this.master); sea.start(); lfo.start();
   }
   toggle() { this.muted = !this.muted; if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : 0.5, this.ctx.currentTime, 0.03); return this.muted; }
   ride(speed, turbo, on) {
     if (!this.ctx) return;
-    const t = this.ctx.currentTime, gear = speed < 11 ? speed / 11 : speed < 21 ? 0.45 + (speed - 11) / 18 : 0.55 + (speed - 21) / 34, hz = 46 + gear * 88 + (turbo ? 14 : 0);
+    const t = this.ctx.currentTime, { rpm } = gearing(speed), hz = 38 + rpm * 118 + (turbo ? 12 : 0);
     for (const [o, r] of this.oscs) o.frequency.setTargetAtTime(hz * r, t, 0.06);
-    this.engineFilter.frequency.setTargetAtTime(260 + gear * 900 + (turbo ? 700 : 0), t, 0.08);
+    this.engineFilter.frequency.setTargetAtTime(240 + rpm * 1250 + (turbo ? 900 : 0), t, 0.08);
     this.engineGain.gain.setTargetAtTime(on ? 0.13 + (turbo ? 0.05 : 0) : 0, t, 0.1);
-    this.windFilter.frequency.setTargetAtTime(400 + speed * 26, t, 0.1); this.windGain.gain.setTargetAtTime(on ? Math.min(0.16, (speed / 42) ** 2 * 0.16) : 0, t, 0.1);
+    this.windFilter.frequency.setTargetAtTime(400 + speed * 22, t, 0.1); this.windGain.gain.setTargetAtTime(on ? Math.min(0.16, (speed / 52) ** 2 * 0.16) : 0, t, 0.1);
   }
   tone(freq, at = 0, len = 0.12, type = 'triangle', level = 0.25, to = freq) {
     if (!this.ctx) return; const c = this.ctx, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();

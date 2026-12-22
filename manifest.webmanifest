@@ -1,13 +1,13 @@
 {
   "name": "壓車 Bike Live",
   "short_name": "壓車",
-  "description": "用 iPad 前鏡頭玩的機車遊戲",
+  "description": "用 iPad 前鏡頭玩的海岸公路重機遊戲",
   "lang": "zh-Hant",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",
-  "background_color": "#2b6f8f",
-  "theme_color": "#2b6f8f",
+  "background_color": "#1a7cc2",
+  "theme_color": "#1a7cc2",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }

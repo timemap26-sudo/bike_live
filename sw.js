@@ -1,5 +1,5 @@
 // 大檔（three.js、MediaPipe、模型、字型）先用快取；其他檔案先抓網路上的新版，離線時才用快取。
-const CACHE = 'bike-live-v1';
+const CACHE = 'bike-live-v2';
 const HEAVY = /\/(vendor|fonts|icons)\//;
 
 self.addEventListener('install', () => self.skipWaiting());
