@@ -1,0 +1,93 @@
+/* 介面語言取自台灣的公路標誌：綠底白框的指示牌、藍底圓形的遵行標誌、道路黃 */
+@font-face { font-family: "WDXL Lubrifont TC"; src: url("../fonts/lubrifont-subset.woff2") format("woff2"); font-display: swap; }
+:root { --sign: #00754a; --deep: #005636; --white: #fdfefb; --yellow: #ffd21f; --blue: #1559a8; --ink: #17211d; --red: #e8472b;
+  --display: "WDXL Lubrifont TC", "PingFang TC", "Noto Sans TC", sans-serif; color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; overflow: hidden; background: #2b6f8f; color: var(--white); font: 17px/1.5 "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  touch-action: none; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+h1, h2, p, ul, dl, dd { margin: 0; padding: 0; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; min-height: 48px; touch-action: manipulation; }
+:focus-visible { outline: 4px solid var(--yellow); outline-offset: 3px; }
+
+.screen { position: fixed; inset: 0; display: none; padding: max(24px, env(safe-area-inset-top)) max(28px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(28px, env(safe-area-inset-left)); overflow-y: auto; touch-action: pan-y; }
+[data-state=menu] #menu, [data-state=boot] #menu { display: grid; }
+[data-state=ready] #ready, [data-state=paused] #paused, [data-state=over] #over, [data-state=count] #count { display: grid; }
+
+/* 指示牌 */
+.sign { background: var(--sign); border-radius: 22px; padding: 26px; box-shadow: inset 0 0 0 5px var(--sign), inset 0 0 0 9px var(--white), 0 18px 40px rgb(10 30 30 / .35); display: grid; gap: 14px; }
+.sign h2 { font: 44px/1.05 var(--display); }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.row { grid-template-columns: repeat(3, 1fr); }
+legend { padding: 0 0 6px; font-weight: 600; }
+fieldset label { position: relative; }
+fieldset input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+fieldset span { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 10px; padding: 10px 14px; min-height: 48px; border-radius: 10px; background: var(--deep); }
+fieldset span b { font: 25px/1.2 var(--display); }
+.row span { justify-content: center; align-items: center; font: 21px/1.2 var(--display); }
+input:checked + span { background: var(--white); color: var(--ink); }
+input:focus-visible + span { outline: 4px solid var(--yellow); outline-offset: 2px; }
+.go { background: var(--yellow); color: var(--ink); font: 32px/1.1 var(--display); padding: 15px 20px; border-radius: 12px; }
+.go:active { transform: translateY(2px); }
+.plain { background: none; text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; }
+#best:empty { display: none; }
+#best { text-align: center; font: 22px/1.2 var(--display); color: var(--yellow); }
+
+#menu { grid-template: "title sign" 1fr "moves sign" auto / minmax(0, 1fr) minmax(300px, 372px); gap: 24px 40px; }
+#menu header { grid-area: title; text-shadow: 0 2px 6px rgb(20 40 50 / .7), 0 2px 24px rgb(20 40 50 / .6); }
+#menu h1 { font: clamp(120px, 19vw, 230px)/.86 var(--display); margin-left: -.04em; }
+#menu header p { font-size: clamp(18px, 2.1vw, 24px); font-weight: 600; max-width: 17em; margin-top: 16px; text-wrap: balance; }
+#menu .sign { grid-area: sign; align-self: end; }
+.moves { grid-area: moves; align-self: end; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; text-align: center; text-shadow: 0 1px 8px rgb(10 25 30 / .8); }
+.moves li { display: grid; justify-items: center; }
+.moves b { font: 25px/1.2 var(--display); margin-top: 8px; }
+.moves span { font-size: 15px; font-weight: 600; }
+.moves svg { width: min(100%, 108px); fill: var(--white); }
+.disc { fill: var(--blue); stroke: var(--white); stroke-width: 3; }
+.line { fill: none; stroke: var(--white); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+
+#ready { grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 28px; align-items: center; background: rgb(16 40 44 / .62); }
+#preview { width: 100%; max-height: 100%; object-fit: contain; border-radius: 22px; background: #20262a; }
+.bar { height: 16px; border-radius: 8px; background: var(--deep); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: var(--yellow); }
+#ready .sign p { min-height: 4.5em; }
+
+#count { place-items: center; pointer-events: none; }
+#count { font: min(46vh, 60vw)/1 var(--display); color: var(--yellow); text-shadow: 0 6px 0 var(--ink); }
+#paused, #over { place-items: center; background: rgb(16 40 44 / .5); }
+#paused .sign, #over .sign { width: min(440px, 100%); }
+#pausedText:empty { display: none; }
+.total { font: 30px/1 var(--display); } .total b { font-size: 92px; font-weight: 400; color: var(--yellow); }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; } dd { font: 24px/1.2 var(--display); text-align: right; }
+
+#hud { position: fixed; inset: 0; pointer-events: none; display: none; font-family: var(--display); padding: max(16px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left)); text-shadow: 0 2px 8px rgb(10 25 30 / .7); }
+[data-state=ride] #hud, [data-state=count] #hud, [data-state=paused] #hud { display: block; }
+.score { position: absolute; top: max(16px, env(safe-area-inset-top)); font-size: 22px; line-height: 1.1; display: grid; }
+.score b { font-size: 52px; font-weight: 400; } #combo { color: var(--yellow); font-size: 26px; min-height: 1.2em; }
+.time { width: max-content; margin: 0 auto; text-align: center; background: var(--sign); border-radius: 14px; padding: 8px 26px 10px; box-shadow: inset 0 0 0 3px var(--sign), inset 0 0 0 5px var(--white); text-shadow: none; }
+.time b { display: block; font-size: 58px; line-height: .95; font-weight: 400; } .time span { font-size: 20px; line-height: 1.1; display: block; }
+.time.low { background: var(--red); box-shadow: inset 0 0 0 3px var(--red), inset 0 0 0 5px var(--white); }
+#toast { position: absolute; left: 0; right: 0; top: 24%; text-align: center; font-size: clamp(38px, 6vw, 68px); line-height: 1.05; opacity: 0; }
+#toast.show { animation: pop 1.1s ease-out; }
+#toast.bad { color: #ffb09c; }
+@keyframes pop { 0% { opacity: 0; transform: scale(.7); } 12% { opacity: 1; transform: scale(1.06); } 22%, 65% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-18px); } }
+#corner { position: fixed; top: max(16px, env(safe-area-inset-top)); right: max(22px, env(safe-area-inset-right)); display: none; gap: 8px; }
+[data-state=ride] #corner { display: flex; }
+#corner button { background: rgb(16 32 34 / .55); border-radius: 12px; padding: 0 16px; font-size: 16px; }
+.pads { position: absolute; inset: auto max(22px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left)); display: none; gap: 14px; justify-content: flex-end; pointer-events: none; }
+[data-input=touch] .pads, [data-input=held] .pads { display: flex; }
+[data-input=held] #padBrake, [data-input=held] #padTurbo { display: none; }
+.pads button { pointer-events: auto; touch-action: none; width: 92px; height: 92px; border-radius: 50%; background: var(--blue); box-shadow: inset 0 0 0 4px var(--white); font: 26px/1 var(--display); }
+.pads .on { background: var(--yellow); color: var(--ink); } #padBrake { margin-right: auto; }
+
+@media (max-width: 860px), (orientation: portrait) {
+  #menu { grid-template: "title" 1fr "moves" auto "sign" auto / minmax(0, 1fr); gap: 20px; }
+  #menu .sign { width: min(560px, 100%); justify-self: center; }
+  #menu fieldset:first-child { grid-template-columns: 1fr 1fr; }
+  #ready { grid-template-columns: minmax(0, 1fr); align-content: center; } #preview { max-height: 46vh; } #ready .sign p { min-height: 3em; }
+}
+@media (max-width: 520px) { .moves { gap: 6px; } .moves b { font-size: 20px; } .moves span { font-size: 13px; } .sign { padding: 20px; } .score b { font-size: 34px; } .time b { font-size: 42px; } #corner button { padding: 0 10px; font-size: 14px; } #mute { display: none; } }
+@media (max-height: 640px) and (orientation: landscape) { #menu h1 { font-size: 96px; } .sign { padding: 18px; gap: 8px; } .moves svg { width: 64px; } .go { font-size: 26px; padding: 9px; } fieldset span { padding: 4px 12px; } .plain { min-height: 40px; } }
+@media (prefers-reduced-motion: reduce) { #toast.show { animation-timing-function: steps(1); } }
