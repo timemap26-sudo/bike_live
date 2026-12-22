@@ -36,6 +36,10 @@ export class Builder {
   ball(x, y, z, r, color, sy = 1, detail = 1) {
     return this.add(shape(`b${detail}`, () => new THREE.IcosahedronGeometry(1, detail)), x, y, z, r, r * sy, r, color);
   }
+  /** 三軸半徑不同的橢球，例如衝浪板 */
+  egg(x, y, z, rx, ry, rz, color, tilt = 0) {
+    return this.add(shape('b2', () => new THREE.IcosahedronGeometry(1, 2)), x, y, z, rx, ry, rz, color, tilt);
+  }
   tube(x, y, z, r, thick, color, rx, ry, rz) {
     return this.add(shape(`t${(thick / r).toFixed(2)}`, () => new THREE.TorusGeometry(1, thick / r, 8, 28)), x, y, z, r, r, r, color, rx, ry, rz);
   }

@@ -3,7 +3,7 @@ import { World } from './world.js';
 import { PoseCamera } from './pose.js';
 import { RiderControl, Calibrator, clamp } from './control.js';
 import { Sound } from './audio.js';
-import { SIGNS_TALL, SIGNS_WIDE, SIGN_FONT } from './scenery.js';
+import { SIGN_TEXT, SIGN_FONT } from './scenery.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -12,7 +12,7 @@ const store = {
 };
 
 // 招牌是畫在 canvas 上的，字型要先到
-await Promise.race([document.fonts.load(`40px ${SIGN_FONT}`, SIGNS_TALL.concat(SIGNS_WIDE).join('')), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
+await Promise.race([document.fonts.load(`40px ${SIGN_FONT}`, SIGN_TEXT), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
 
 const world = new World($('view')), camera = new PoseCamera(), sound = new Sound();
 let game = new Game(), state = 'boot', input = 'stand', control = new RiderControl();
@@ -62,8 +62,8 @@ const MESSAGES = {
   missing: ['看不到你', '請坐到鏡頭前，讓頭和兩邊肩膀都進到虛線裡。'],
   close: ['退後一點', '離 iPad 大約一個手臂遠，兩邊肩膀都要入鏡。'],
   far: ['靠近一點', '人在畫面裡太小了。'],
-  moving: ['坐好別動', '雙手握拳舉在胸前，像握著機車把手。'],
-  ok: ['坐好別動', '雙手握拳舉在胸前，像握著機車把手。'],
+  moving: ['坐好別動', '雙手握拳舉在胸前，像握著重機把手。'],
+  ok: ['坐好別動', '雙手握拳舉在胸前，像握著重機把手。'],
   held: ['拿正 iPad', '雙手拿好、螢幕打直，看著鏡頭別動。記得鎖定螢幕旋轉。'],
 };
 function say(title, text) { if ($('readyTitle').textContent !== title) $('readyTitle').textContent = title; if ($('readyText').textContent !== text) $('readyText').textContent = text; }
@@ -174,7 +174,7 @@ function frame(now) {
     else if (now - camera.seenAt > 1500) pause('看不到你', '坐回鏡頭前，會自動繼續。'), lostSince = now;
   } else if (state === 'paused' && lostSince && camera.features && now - lostSince > 700) resume();
 
-  if (state === 'menu') { game.time = 45; for (const e of game.update(dt, autopilot(game))) if (e.type === 'crash') game.speed = 20; }
+  if (state === 'menu') { game.time = 45; for (const e of game.update(dt, autopilot(game))) if (e.type === 'crash') game.speed = 24; }
   if (state === 'count') {
     countdown -= dt; const n = Math.ceil(countdown);
     if (n !== lastTick) { lastTick = n; if (n > 0) { $('count').textContent = n; sound.play({ type: 'tick' }); } }

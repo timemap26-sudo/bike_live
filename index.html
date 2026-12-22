@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>壓車 Bike Live</title>
-<meta name="description" content="用 iPad 前鏡頭玩的機車遊戲：身體往哪邊倒，車就往哪邊騎。">
+<meta name="description" content="用 iPad 前鏡頭玩的重機遊戲：在海岸公路上，身體往哪邊倒，車就往哪邊壓。">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:">
-<meta name="theme-color" content="#2b6f8f">
+<meta name="theme-color" content="#1a7cc2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -20,7 +20,7 @@
 <canvas id="view" aria-label="遊戲畫面"></canvas>
 
 <div id="hud" aria-live="off">
-  <div class="time"><b id="time">45</b><span id="zone">老街黃昏</span></div>
+  <div class="time"><b id="time">45</b><span id="zone">斷崖公路</span></div>
   <div class="score"><b id="score">0</b><span id="combo"></span></div>
   <div id="toast" role="status"></div>
   <div class="pads">
@@ -37,7 +37,7 @@
 <main id="menu" class="screen">
   <header>
     <h1>壓車</h1>
-    <p>坐在 iPad 前面，身體往哪邊倒，車就往哪邊騎。</p>
+    <p>騎重機跑海岸公路。身體往哪邊倒，車就往哪邊壓。</p>
   </header>
   <form id="setup" class="sign">
     <fieldset>
@@ -57,7 +57,7 @@
   </form>
   <ul class="moves" aria-label="操作方式">
     <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><g transform="rotate(20 50 84)"><circle cx="50" cy="30" r="10"/><path d="M34 47q16-8 32 0l-3 27H37z"/><path class="line" d="M35 50 24 66M65 50l11 16M17 68h66"/></g></svg><b>左右倒</b><span>轉彎、閃車</span></li>
-    <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><circle cx="66" cy="33" r="10"/><path d="M57 42 28 60l8 16 30-18z"/><path class="line" d="M61 49l15 14M14 34h22M10 46h16M80 50v20"/></svg><b>往前趴</b><span>衝刺，耗電力</span></li>
+    <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><circle cx="66" cy="33" r="10"/><path d="M57 42 28 60l8 16 30-18z"/><path class="line" d="M61 49l15 14M14 34h22M10 46h16M80 50v20"/></svg><b>往前趴</b><span>衝刺，耗氮氣</span></li>
     <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><circle cx="30" cy="30" r="10"/><path d="M27 43h14l7 32H31z"/><path class="line" d="M38 49l30 7M72 44v24M88 32H64m8-8-9 8 9 8"/></svg><b>往後坐</b><span>煞車</span></li>
     <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><circle cx="50" cy="42" r="10"/><path d="M36 57q14-7 28 0l-3 24H39z"/><path class="line" d="M38 60 26 40l4-20M62 60l12-20-4-20"/></svg><b>雙手抬高</b><span>跳過圍欄</span></li>
   </ul>

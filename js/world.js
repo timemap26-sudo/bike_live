@@ -1,9 +1,9 @@
 // three.js 畫面：把 Game 的狀態畫出來。世界不動騎士，路往後流。
 import * as THREE from '../vendor/three/three.module.js';
 import { Builder } from './build.js';
-import { MODELS, hero, teaCup } from './models.js';
-import { SEG, SEGMENTS, LOOKS, drawSigns, drawRoad, SIGN_FONT } from './scenery.js';
-import { zoneOf, ROAD_HALF, KINDS } from './game.js';
+import { MODELS, hero } from './models.js';
+import { SEG, SEGMENTS, ROUTES, LOOKS, drawSigns, drawRoad, SIGN_FONT } from './scenery.js';
+import { zoneOf, gearing, STAGE } from './game.js';
 
 // 彎道與坡度用頂點位移做：離騎士越遠偏移越多，所有材質共用同一組 uniform。
 const bend = { value: new THREE.Vector2() };
@@ -38,12 +38,13 @@ export class World {
       lit: new THREE.MeshLambertMaterial(shared),
       glow: new THREE.MeshBasicMaterial(shared),
       sign: new THREE.MeshBasicMaterial({ ...shared }),
+      glint: new THREE.MeshBasicMaterial(shared),
       road: new THREE.MeshLambertMaterial(),
       shadow: new THREE.MeshBasicMaterial({ color: '#0c1014', transparent: true, opacity: 0.38, depthWrite: false }),
     };
-    this.yaw = 0; this.look = null; this.shake = 0; this.wobble = 0; this.frame = 0;
+    this.yaw = 0; this.look = null; this.shake = 0; this.frame = 0;
     this.menu = true;
-    this.makeSky(); this.makeCockpit(); this.makeRoad();
+    this.makeSky(); this.makeBeam(); this.makeCockpit(); this.makeRoad();
     this.entities = new Map(); this.pools = {}; this.kinds = {};
     for (const [kind, make] of Object.entries(MODELS)) this.kinds[kind] = make().map((p) => this.bake(p));
     this.kinds.gate = [this.bake(this.makeGate())];
@@ -51,13 +52,14 @@ export class World {
     this.resize();
   }
 
-  bake({ lit, glow, sign, shadow }) {
-    return { lit: lit && !lit.empty ? lit.geometry() : null, glow: glow && !glow.empty ? glow.geometry() : null, sign: sign && !sign.empty ? sign.geometry() : null, shadow };
+  bake({ lit, glow, sign, glint, shadow }) {
+    return { glint: glint && !glint.empty ? glint.geometry() : null, lit: lit && !lit.empty ? lit.geometry() : null, glow: glow && !glow.empty ? glow.geometry() : null, sign: sign && !sign.empty ? sign.geometry() : null, shadow };
   }
   instance(baked, castShadow = true) {
     const group = new THREE.Group();
-    for (const key of ['lit', 'glow', 'sign']) if (baked[key]) {
+    for (const key of ['lit', 'glow', 'sign', 'glint']) if (baked[key]) {
       const m = new THREE.Mesh(baked[key], this.mat[key]); m.frustumCulled = false; group.add(m);
+      if (key === 'glint') group.userData.glint = m;
     }
     if (baked.shadow && castShadow) {
       const s = new THREE.Mesh(this.plane ??= new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), this.mat.shadow);
@@ -76,7 +78,7 @@ export class World {
     this.mat.road.map = tex(drawRoad, true);
     this.mat.sign.map = tex(drawSigns);
     const road = new THREE.PlaneGeometry(15, SEG, 2, 10).rotateX(-Math.PI / 2).translate(0, 0, -SEG / 2);
-    this.templates = Object.fromEntries(Object.entries(SEGMENTS).map(([zone, make]) => [zone, make().map((g) => this.bake(g))]));
+    this.templates = Object.fromEntries(Object.entries(SEGMENTS).map(([name, make]) => [name, this.bake(make())]));
     this.segments = [];
     for (let i = 0; i < AHEAD + BACK; i++) {
       const group = new THREE.Group(), r = new THREE.Mesh(road, this.mat.road);
@@ -85,21 +87,30 @@ export class World {
     }
     this.spare = new Map();
   }
-  placeSegments(s) {
+  placeSegments(s, time) {
     const first = Math.floor(s / SEG) - BACK;
     for (let i = first; i < first + AHEAD + BACK; i++) {
       const seg = this.segments[((i % this.segments.length) + this.segments.length) % this.segments.length];
       if (seg.index !== i) {
-        const zone = zoneOf(Math.max(0, i * SEG)).id, list = this.templates[zone];
-        const baked = list[((i * 7 + (i >> 2)) % list.length + list.length) % list.length];
+        const at = Math.max(0, i * SEG), route = ROUTES[zoneOf(at).id], step = Math.round((at % STAGE) / SEG);
+        const baked = this.templates[step === 0 ? route.first : route.loop[(step - 1) % route.loop.length]];
         if (seg.body) { seg.group.remove(seg.body); const pile = this.spare.get(seg.baked) ?? []; pile.push(seg.body); this.spare.set(seg.baked, pile); }
         seg.body = this.spare.get(baked)?.pop() ?? this.instance(baked);
         seg.baked = baked; seg.group.add(seg.body); seg.index = i;
       }
       seg.group.position.z = -(i * SEG - s);
+      const glint = seg.body.userData.glint; // 海面與浪花隨時間進退
+      if (glint) glint.position.set(Math.sin(time * 0.9) * 0.9, Math.sin(time * 0.9 + 1) * 0.06, Math.sin(time * 0.37) * 0.6);
     }
   }
 
+  makeBeam() { // 頭燈照在路面上的光
+    const c = document.createElement('canvas'); c.width = 128; c.height = 256; const x = c.getContext('2d');
+    x.translate(64, 235); x.scale(1, 3.6); const g = x.createRadialGradient(0, 0, 4, 0, 0, 60); g.addColorStop(0, 'rgba(255,240,200,.75)'); g.addColorStop(1, 'rgba(255,240,200,0)'); x.fillStyle = g; x.fillRect(-64, -80, 128, 86);
+    const geo = new THREE.PlaneGeometry(9, 44, 1, 10).rotateX(-Math.PI / 2).translate(0, 0, -24);
+    this.beam = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    this.beam.frustumCulled = false; this.beam.renderOrder = 2; this.scene.add(this.beam);
+  }
   makeGate() { // 檢查站門架
     const lit = new Builder(), glow = new Builder();
     for (const s of [-1, 1]) lit.box(s * 7.9, 0, 0, 0.5, 6.4, 0.5, '#e9ece8').box(s * 7.9, 0, 0, 0.8, 0.6, 0.8, '#26292d');
@@ -148,14 +159,18 @@ export class World {
     this.scene.fog.color.lerp(c.set(L.fog), t);
     this.hemi.color.lerp(c.set(L.sky), t); this.hemi.groundColor.lerp(c.set(L.ground), t); this.hemi.intensity = mix(this.hemi.intensity, L.hemi, t);
     this.sun.color.lerp(c.set(L.sun), t); this.sun.intensity = mix(this.sun.intensity, L.power, t); this.sun.position.lerp(v.set(...L.dir), t);
+    this.mat.glint.color.lerp(c.set(L.glint), t); this.beam.material.opacity = mix(this.beam.material.opacity, L.beam, t);
     this.mat.sign.color.setScalar(mix(this.mat.sign.color.r, L.sign, t));
   }
 
   makeCockpit() {
     const rig = this.cockpit = new THREE.Group(); this.camera.add(rig);
-    const bar = this.bar = new THREE.Group(); bar.position.set(0, -0.42, -0.84); rig.add(bar);
-    const b = new Builder(), Y = '#ffd21f', K = '#1f2327', J = '#d43d2a';
-    b.box(0, -0.2, 0.02, 0.46, 0.2, 0.2, Y, 0.25).box(0, -0.045, 0.0, 0.42, 0.07, 0.2, K, 0.35).box(0, -0.75, 0.0, 0.4, 0.58, 0.14, Y, -0.1).box(0, -0.72, 0.075, 0.3, 0.4, 0.06, K, -0.1);
+    const bar = this.bar = new THREE.Group(); bar.position.set(0, -0.37, -0.84); rig.add(bar);
+    const b = new Builder(), Y = '#c8281e', K = '#1f2327', J = '#23282d';
+    // 三角台、前叉、頭燈罩與油箱
+    b.box(0, -0.075, -0.01, 0.4, 0.035, 0.13, '#30363a').cyl(0, -0.045, 0.0, 0.028, 0.022, '#c9d1d4', { n: 6 });
+    for (const s of [-1, 1]) b.cyl(s * 0.155, -0.4, -0.02, 0.034, 0.38, '#c9a24a', { n: 14 }).cyl(s * 0.155, -0.045, -0.02, 0.03, 0.022, '#d8b45a', { n: 14 }).box(s * 0.155, -0.024, -0.02, 0.035, 0.006, 0.007, K);
+    b.box(0, -0.3, -0.24, 0.42, 0.24, 0.1, Y, -0.25).egg(0, -0.26, 0.24, 0.23, 0.17, 0.27, Y).egg(0, -0.4, 0.4, 0.28, 0.24, 0.3, Y).box(0, -0.1, 0.2, 0.05, 0.012, 0.24, '#fff4e4', 0.12).cyl(0, -0.094, 0.24, 0.05, 0.016, '#c9d1d4', { n: 20 }).cyl(0, -0.082, 0.24, 0.032, 0.012, K, { n: 6 });
     for (const s of [-1, 1]) {
       b.rod([s * 0.16, -0.03, 0], [s * 0.36, 0.0, 0.05], 0.022, K, 10).rod([s * 0.34, 0, 0.045], [s * 0.53, 0.0, 0.09], 0.031, '#101214', 12).cyl(s * 0.535, -0.035, 0.09, 0.038, 0.07, '#b9c2c7', { rz: Math.PI / 2, n: 12 });
       b.rod([s * 0.3, 0.015, -0.03], [s * 0.5, 0.0, -0.015], 0.009, '#c9d1d4');                                  // 煞車拉桿
@@ -167,7 +182,6 @@ export class World {
       b.rod([s * 0.445, 0.0, 0.1], [s * 0.5, -0.1, 0.24], 0.055, '#2a2f34', 12).rod([s * 0.49, -0.085, 0.22], [s * 0.66, -0.36, 0.62], 0.085, J, 14).rod([s * 0.482, -0.07, 0.2], [s * 0.5, -0.1, 0.24], 0.079, '#fff4e4', 14);
       b.tube(s * 0.46, 0.325, -0.05, 0.118, 0.011, K, 0, 0, 0).cyl(s * 0.46, 0.318, -0.062, 0.118, 0.014, K, { rx: Math.PI / 2, n: 30 });
     }
-    b.rod([0.24, -0.1, 0.13], [0.24, -0.13, 0.19], 0.008, '#c9d1d4');
     const body = new THREE.Mesh(b.geometry(), new THREE.MeshLambertMaterial({ vertexColors: true })); body.frustumCulled = false; bar.add(body);
 
     // 左鏡：玩家自己（鏡頭）；右鏡：後方路況
@@ -186,20 +200,23 @@ export class World {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(0.31, 0.1395), new THREE.MeshBasicMaterial({ map: this.dashTexture, fog: false }));
     d.position.set(0, 0.062, 0.03); d.rotation.x = -0.42; bar.add(d);
     const hood = new Builder(); hood.box(0, 0, -0.012, 0.34, 0.166, 0.018, K); const h = new THREE.Mesh(hood.geometry(), body.material); h.position.set(0, -0.083, -0.004); d.add(h);
-    // 掛勾上的珍奶
-    const cup = this.cup = this.instance(this.bake(teaCup()), false); cup.scale.setScalar(0.2); const hang = this.hang = new THREE.Group(); hang.position.set(0.255, -0.06, 0.1); cup.position.y = -0.17; hang.add(cup); bar.add(hang);
     // 速度線
     const lines = []; for (let i = 0; i < 90; i++) { const a = i * 2.399, r = 1.3 + (i % 7) * 0.22, z = -2 - (i % 11) * 0.9; lines.push(Math.cos(a) * r, Math.sin(a) * r, z, Math.cos(a) * r, Math.sin(a) * r, z - 1.6); }
     this.streaks = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(lines, 3)), new THREE.LineBasicMaterial({ color: '#fff', transparent: true, opacity: 0, fog: false, depthWrite: false }));
     this.streaks.frustumCulled = false; this.camera.add(this.streaks);
   }
   drawDash(g) {
-    const c = this.dash.getContext('2d'), kmh = Math.round(g.speed * 3.6);
-    c.fillStyle = '#14251f'; c.fillRect(0, 0, 640, 288);
-    c.fillStyle = '#f4fff7'; c.textBaseline = 'alphabetic'; c.textAlign = 'right'; c.font = `190px ${SIGN_FONT}`; c.fillText(kmh, 372, 176);
-    c.textAlign = 'left'; c.font = `46px ${SIGN_FONT}`; c.fillStyle = '#9fd0b4'; c.fillText('km/h', 392, 170);
-    c.fillText(g.turbo ? '衝刺中' : g.energy > 5 ? '可衝刺' : '沒電了', 392, 84);
-    for (let i = 0; i < 20; i++) { c.fillStyle = i * 5 < g.energy ? (g.turbo ? '#ff7a3c' : '#ffd21f') : '#274238'; c.fillRect(28 + i * 29.4, 212, 23, 48); }
+    const c = this.dash.getContext('2d'), { gear, rpm } = gearing(g.speed);
+    c.fillStyle = '#0d1518'; c.fillRect(0, 0, 640, 288);
+    for (let i = 0; i < 32; i++) { // 轉速表：末段是紅線區
+      const h = 22 + (i / 31) ** 1.6 * 34, on = i / 32 < rpm;
+      c.fillStyle = i > 26 ? (on ? '#ff3b26' : '#4a1c17') : on ? '#f4fff7' : '#26343a'; c.fillRect(22 + i * 18.7, 68 - h, 14, h);
+    }
+    c.fillStyle = '#f4fff7'; c.textBaseline = 'alphabetic'; c.textAlign = 'right'; c.font = `160px ${SIGN_FONT}`; c.fillText(Math.round(g.speed * 3.6), 330, 214);
+    c.textAlign = 'left'; c.font = `40px ${SIGN_FONT}`; c.fillStyle = '#9fb7bd'; c.fillText('km/h', 344, 212);
+    c.fillText(g.turbo ? '衝刺中' : g.energy > 5 ? '可衝刺' : '沒氮氣', 344, 140);
+    c.fillStyle = '#ffd21f'; c.textAlign = 'center'; c.font = `140px ${SIGN_FONT}`; c.fillText(gear, 560, 208);
+    for (let i = 0; i < 20; i++) { c.fillStyle = i * 5 < g.energy ? (g.turbo ? '#ff7a3c' : '#38b6e0') : '#1c2c33'; c.fillRect(24 + i * 29.8, 236, 24, 32); }
     this.dashTexture.needsUpdate = true;
   }
 
@@ -239,12 +256,13 @@ export class World {
     bend.value.set(g.curve, g.hill);
     this.yaw += g.curve * 2 * g.speed * dt; this.sky.yaw.value = this.yaw;
     this.applyLook(zoneOf(g.s).id, Math.min(1, dt * 1.2));
-    this.placeSegments(g.s); this.syncEntities(g, time);
-    const fast = Math.max(0, (g.speed - 28) / 14), cam = this.camera;
+    this.placeSegments(g.s, time); this.syncEntities(g, time);
+    const fast = Math.max(0, (g.speed - 35) / 17), cam = this.camera;
     this.shake = Math.max(0, this.shake - dt * 1.8);
 
     this.cockpit.visible = !this.menu; this.heroMesh.visible = this.menu;
     this.streaks.visible = !this.menu;
+    this.beam.visible = this.beam.material.opacity > 0.02; this.beam.position.set(g.x, 0.07, 0); this.beam.rotation.y = -g.lean * 0.06;
     if (this.menu) {
       const a = Math.sin(time * 0.17) * 0.5 - 0.55, narrow = cam.aspect < 1;
       this.heroMesh.position.set(g.x, g.y, 0); this.heroMesh.rotation.z = -g.lean * 0.5;
@@ -257,8 +275,8 @@ export class World {
       cam.rotation.set(-0.06 + g.vy * 0.012, -g.curve * 9 - g.lean * 0.05, -g.lean * 0.36 + Math.sin(time * 40) * this.shake * 0.05);
       cam.fov += (this.fov + fast * 12 - cam.fov) * Math.min(1, dt * 4);
       this.bar.rotation.set(0, -g.lean * 0.1, -g.lean * 0.14);
-      this.bar.position.y = -0.42 - g.vy * 0.006 + bump * 0.6;
-      this.wobble += ((-g.lean * 0.6 - g.curve * 60) - this.wobble) * Math.min(1, dt * 3); this.hang.rotation.z = this.wobble + Math.sin(time * 6) * 0.05;
+      this.bar.position.y = -0.37 - g.vy * 0.006 + bump * 0.6;
+
       this.streaks.material.opacity = fast * 0.5; this.streaks.position.z = (time * 26) % 1.8;
       if (this.frame % 4 === 0) this.drawDash(g);
       this.cockpit.visible = g.safe <= 0 || Math.floor(time * 12) % 3 > 0;
@@ -274,6 +292,7 @@ export class World {
     for (const m of this.entities.values()) if (m.position.z < -6) off(m);
     off(this.cockpit); off(this.streaks);
     this.rearCamera.position.set(g.x + 0.4, 1.7 + g.y, 0.6); this.rearCamera.rotation.set(0, Math.PI, g.lean * 0.36);
+    off(this.beam);
     this.renderer.setRenderTarget(this.rear); this.renderer.render(this.scene, this.rearCamera); this.renderer.setRenderTarget(null);
     for (const o of hide) o.visible = true;
   }

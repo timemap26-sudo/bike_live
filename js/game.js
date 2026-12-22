@@ -3,14 +3,24 @@ import { clamp } from './control.js';
 
 export const LANES = [-5.25, -1.75, 1.75, 5.25];
 export const ROAD_HALF = 7;
-export const STAGE = 900; // 每個檢查站（也是每個場景）的長度
+export const STAGE = 1200; // 每個檢查站（也是每個路段）的長度，要是 40 的倍數
 export const ZONES = [
-  { id: 'city', name: '老街黃昏' },
-  { id: 'coast', name: '東海岸' },
-  { id: 'tea', name: '茶山晨霧' },
-  { id: 'night', name: '夜市' },
+  { id: 'cliff', name: '斷崖公路' },
+  { id: 'beach', name: '白浪沙灘' },
+  { id: 'harbor', name: '夕陽漁港' },
+  { id: 'moon', name: '月光海岸' },
 ];
-export const CRUISE = 26, TURBO = 42, BRAKE = 9;
+export const CRUISE = 32, TURBO = 52, BRAKE = 11;
+
+/** 目前檔位（1–6）與轉速比例（0–1），給儀表和引擎聲用 */
+const SHIFT = [0, 9, 16, 23.5, 32.5, 42, 54];
+export function gearing(speed) {
+  let gear = 1; while (gear < 6 && speed >= SHIFT[gear]) gear++;
+  const t = clamp((speed - SHIFT[gear - 1]) / (SHIFT[gear] - SHIFT[gear - 1]), 0, 1);
+  return { gear, rpm: gear === 1 ? 0.2 + 0.75 * t : 0.52 + 0.43 * t };
+}
+/** 彎道把人往外甩的速度 */
+export const drift = (curve, speed) => 1.35 * curve * speed ** 2;
 
 // 半寬、半長、高
 export const KINDS = {
@@ -18,14 +28,15 @@ export const KINDS = {
   car: { w: 0.92, l: 2.2, h: 1.5, moving: true },
   truck: { w: 0.98, l: 2.6, h: 2.3, moving: true },
   bus: { w: 1.25, l: 5.2, h: 3.1, moving: true },
-  scooter: { w: 0.4, l: 0.95, h: 1.7, moving: true },
+  van: { w: 0.98, l: 2.35, h: 2.2, moving: true },
+  bike: { w: 0.42, l: 1.1, h: 1.6, moving: true },
   cone: { w: 0.3, l: 0.3, h: 0.75 },
   barrier: { w: 1.5, l: 0.35, h: 0.95 },
   tea: { w: 0.75, l: 0.8, h: 2, pickup: true },
   gate: { w: 0, l: 0, h: 0, marker: true },
 };
-const TRAFFIC = ['car', 'taxi', 'truck', 'scooter', 'car', 'scooter', 'bus', 'truck', 'taxi'];
-const LANE_SPEED = [17, 14, 12, 9.5];
+const TRAFFIC = ['car', 'van', 'truck', 'bike', 'car', 'bike', 'bus', 'van', 'taxi'];
+const LANE_SPEED = [21, 18, 15, 12];
 const BIKE_W = 0.36, BIKE_L = 0.9;
 const VIEW = 330, BEHIND = 70;
 
@@ -37,7 +48,7 @@ export class Game {
 
   reset() {
     Object.assign(this, {
-      s: 0, x: LANES[2], y: 0, vy: 0, speed: 12, lean: 0,
+      s: 0, x: LANES[2], y: 0, vy: 0, speed: 14, lean: 0,
       curve: 0, hill: 0, bend: { from: 0, to: 0, hill: 0, until: 160 },
       time: 45, score: 0, bonus: 0, energy: 45, combo: 0, comboTime: 0,
       safe: 0, crashes: 0, teas: 0, near: 0, turbo: false, over: false,
@@ -65,10 +76,10 @@ export class Game {
       const blocked = this.entities.some((e) => Math.abs(e.x - LANES[lane]) < 1.8 && !KINDS[e.kind].pickup
         && Math.abs(e.s - this.nextTraffic) < KINDS[e.kind].l + KINDS[kind].l + 5);
       if (!blocked) {
-        this.add(kind, LANES[lane] + (kind === 'scooter' ? (this.random() - 0.5) * 1.6 : 0), this.nextTraffic,
+        this.add(kind, LANES[lane] + (kind === 'bike' ? (this.random() - 0.5) * 1.6 : 0), this.nextTraffic,
           { lane, v: LANE_SPEED[lane], tint: Math.floor(this.random() * 6) });
       }
-      this.nextTraffic += (30 - 13 * level) * (0.6 + this.random() * 0.8);
+      this.nextTraffic += (36 - 15 * level) * (0.6 + this.random() * 0.8);
     }
     while (this.nextHazard < horizon) {
       const s = this.nextHazard;
@@ -84,7 +95,7 @@ export class Game {
           for (let i = 0; i < 4; i++) this.add('cone', LANES[lane] - 1.2 + i * 0.8, s + i * 3, { lane });
         }
       }
-      this.nextHazard += (190 - 70 * level) * (0.7 + this.random() * 0.6);
+      this.nextHazard += (235 - 85 * level) * (0.7 + this.random() * 0.6);
     }
     while (this.nextTea < horizon) {
       const lane = Math.floor(this.random() * 4);
@@ -95,7 +106,7 @@ export class Game {
           this.add('tea', x, s);
         }
       }
-      this.nextTea += 110 + this.random() * 110;
+      this.nextTea += 130 + this.random() * 130;
     }
   }
 
@@ -119,18 +130,18 @@ export class Game {
     this.turbo = input.pace > 0 && this.energy > 0 && this.y < 0.01 || (this.turbo && this.y > 0);
     if (this.turbo) this.energy = Math.max(0, this.energy - 22 * dt);
     const goal = this.turbo ? TURBO : input.pace > 0 ? CRUISE + 3 : input.pace < 0 ? BRAKE : CRUISE;
-    const rate = goal > this.speed ? (this.turbo ? 16 : 8.5) : (input.pace < 0 ? 22 : 9);
+    const rate = goal > this.speed ? (this.turbo ? 19 : 11) : (input.pace < 0 ? 28 : 10);
     this.speed += clamp(goal - this.speed, -rate * dt, rate * dt);
 
     // 壓車：車身傾斜帶出橫移；彎道會把人往外甩
     this.lean += (clamp(input.steer, -1, 1) - this.lean) * Math.min(1, dt * 9);
     const grip = this.y > 0 ? 0.45 : 1;
-    const side = this.lean * (3 + 0.28 * this.speed) * grip - 2 * this.curve * this.speed ** 2;
+    const side = this.lean * (3 + 0.28 * this.speed) * grip - drift(this.curve, this.speed);
     const limit = ROAD_HALF - 0.45;
     this.x += side * dt;
     if (Math.abs(this.x) > limit) {
       this.x = clamp(this.x, -limit, limit);
-      if (this.speed > 15) this.speed -= 14 * dt; // 磨到路緣
+      if (this.speed > 18) this.speed -= 17 * dt; // 磨到路緣
       events.push({ type: 'curb' });
     }
 
@@ -181,7 +192,7 @@ export class Game {
         if (!e.passed && this.s >= e.s) {
           e.passed = true;
           this.stage = stageOf(this.s);
-          const gain = Math.max(26, 38 - 2 * this.stage);
+          const gain = Math.max(28, 42 - 2 * this.stage);
           this.time += gain;
           events.push({ type: 'gate', gain, zone: zoneOf(this.s) });
         }
@@ -204,14 +215,14 @@ export class Game {
           this.crashes++; this.safe = 2.2; this.speed = 4; this.combo = 0;
           this.time = Math.max(0.01, this.time - 3);
           e.hit = true; e.passed = true;
-          if (k.moving) e.v = Math.max(e.v, 16); else e.gone = true;
+          if (k.moving) e.v = Math.max(e.v, 20); else e.gone = true;
           events.push({ type: 'crash', kind: e.kind });
           continue;
         }
       }
       if (k.moving && !e.passed && this.s > e.s + k.l) {
         e.passed = true;
-        if (dx - k.w - BIKE_W < 0.95 && this.safe <= 0 && this.speed > 18) {
+        if (dx - k.w - BIKE_W < 0.95 && this.safe <= 0 && this.speed > 22) {
           this.near++; this.combo = Math.min(9, this.combo + 1); this.comboTime = 4;
           const points = 50 * this.combo;
           this.bonus += points; this.energy = Math.min(100, this.energy + 8);
@@ -236,7 +247,7 @@ export function autopilot(g) {
   };
   let best = g.x, low = Infinity;
   for (let x = -6; x <= 6; x += 0.5) { const c = cost(x); if (c < low) { low = c; best = x; } }
-  const hold = 2 * g.curve * g.speed ** 2 / (3 + 0.28 * g.speed);
+  const hold = drift(g.curve, g.speed) / (3 + 0.28 * g.speed);
   const wall = g.entities.some((e) => (e.kind === 'barrier' || e.kind === 'cone')
     && e.s - g.s > 0 && e.s - g.s < g.speed * 0.42 && Math.abs(e.x - g.x) < 1.9);
   return { steer: clamp((best - g.x) * 0.55 + hold, -1, 1), pace: 0, jump: wall };
