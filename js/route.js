@@ -41,6 +41,8 @@ export class Route {
   slope(s) { return Math.atan(this.#lerp(this.steep, s)); }
   /** 遊戲用的彎度（曲率的一半）；真實彎道可能很急，離心力設上限才抵得住 */
   curveAt(s) { return clamp(this.#lerp(this.bend, s) / 2, -0.0034, 0.0034); }
+  /** 前方一小段最急的彎能安全騎多快；grip 是可承受的側向加速度 */
+  safeSpeed(s, grip) { return Math.sqrt(grip / Math.max(1e-4, ...[0, 12, 24, 36].map((d) => Math.abs(this.#lerp(this.bend, s + d))))); }
   onDeck(s, margin = 0) { return (this.place.decks ?? []).some(([a, b]) => s > a - margin && s < b + margin); }
   /** 第 i 個細點的里程 */
   distance(i) { return i * FINE - LEAD; }

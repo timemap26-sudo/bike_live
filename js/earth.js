@@ -4,17 +4,18 @@ import * as THREE from '../vendor/three/three.module.js';
 import { Builder } from './build.js';
 import { Route, mercator } from './route.js';
 import { clamp } from './control.js';
-import { SEG } from './scenery.js';
+import { SEG, SIGN_FONT } from './scenery.js';
+import { SIGHTS } from './sights.js';
 
 const WORLD = 2 * Math.PI * 6378137, HALF = WORLD / 2;
-const DEM_Z = 12, ROOT_Z = 12, RANGE = 7000, GRID = 16, CHUNK = 100, ROAD_AHEAD = 9;
-const demURL = (x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${DEM_Z}/${x}/${y}.png`;
+const NEAR = 7000, WIDE = 24000, GRID = 16, CHUNK = 100, ROAD_AHEAD = 9;
+const demURL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
 const SOURCES = {
   nlsc: { max: 19, credit: '內政部國土測繪中心', url: (z, x, y) => `https://wmts.nlsc.gov.tw/wmts/PHOTO2/default/GoogleMapsCompatible/${z}/${y}/${x}` },
   esri: { max: 18, credit: 'Esri, Maxar, Earthstar Geographics', url: (z, x, y) => `https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}` },
   usgs: { max: 16, credit: 'USGS The National Map', url: (z, x, y) => `https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/${z}/${y}/${x}` },
 };
-const ORDER = { tw: ['nlsc', 'esri'], us: ['esri', 'usgs'] };
+const ORDER = { tw: ['nlsc', 'esri'], us: ['esri', 'usgs'], world: ['esri'] };
 const ease = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 async function bitmap(url, signal) {
@@ -33,7 +34,9 @@ export class Earth {
     this.sources = ORDER[place.src].map((id) => ({ ...SOURCES[id], id, bad: 0, good: 0 }));
     const { min, max } = Math; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (const [x, z] of this.route.pts) { x0 = min(x0, x); x1 = max(x1, x); z0 = min(z0, z); z1 = max(z1, z); }
-    this.box = [x0 - RANGE, z0 - RANGE, x1 + RANGE, z1 + RANGE];
+    this.bounds = [x0, z0, x1, z1];
+    this.wide = !!place.wide; this.range = this.wide ? WIDE : NEAR; this.rootZoom = this.wide ? 10 : 12; // 遠景重要的地點看得比較遠
+    this.sights = (SIGHTS[place.id] ?? []).map(([name, lat, lon, far]) => this.sight(name, lat, lon, !!far));
   }
   get credit() { return `影像 © ${this.sources.filter((s) => s.good).map((s) => s.credit).join('、') || this.sources[0].credit}｜路線 © OpenStreetMap`; }
 
@@ -45,24 +48,11 @@ export class Earth {
 
   /** 先抓高度與起點附近的影像；onProgress(0..1) */
   async load(onProgress = () => {}) {
-    const [x0, z0, x1, z1] = this.box, a = Math.floor(this.tileX(x0, DEM_Z)), b = Math.floor(this.tileY(z0, DEM_Z));
-    const nx = Math.floor(this.tileX(x1, DEM_Z)) - a + 1, ny = Math.floor(this.tileY(z1, DEM_Z)) - b + 1;
-    const dem = this.dem = { a, b, w: nx * 256, h: ny * 256, data: new Float32Array(nx * ny * 65536) };
-    const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), c = canvas.getContext('2d', { willReadFrequently: true });
-    let done = 0, ok = 0;
-    await Promise.all(Array.from({ length: nx * ny }, async (_, i) => {
-      const tx = i % nx, ty = Math.floor(i / nx);
-      try {
-        const img = await bitmap(demURL(a + tx, b + ty), this.abort.signal); c.drawImage(img, 0, 0); img.close();
-        const d = c.getImageData(0, 0, 256, 256).data;
-        for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const k = (y * 256 + x) * 4; dem.data[(ty * 256 + y) * dem.w + tx * 256 + x] = Math.max(0, d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768); }
-        ok++;
-      } catch (e) { if (this.gone) throw e; }
-      onProgress(++done / (nx * ny) * 0.4);
-    }));
-    if (!ok) throw new Error('高度資料載入失敗');
+    const layers = [this.loadDem(12, NEAR, (p) => onProgress(p * 0.4))]; if (this.wide) layers.push(this.loadDem(10, WIDE));
+    this.dems = await Promise.all(layers);
+    for (const s of this.sights) this.group.add(this.label(s));
     if (this.place.towers) this.group.add(this.makeBridge());
-    if (this.place.id === 'taipei') this.group.add(this.makeTaipei101());
+    const extra = { taipei: () => [this.makeTaipei101()], vegas: () => this.makeVegas(), paris: () => this.makeParis() }[this.place.id]; if (extra) this.group.add(...extra());
     // 等起點附近的影像到齊；網路慢就先上路，邊騎邊補
     const start = performance.now(); this.boost = true; let most = 1;
     while (!this.gone) {
@@ -75,21 +65,49 @@ export class Earth {
     this.boost = false;
   }
 
+  async loadDem(zoom, range, onProgress = () => {}) {
+    const [x0, z0, x1, z1] = this.bounds, a = Math.floor(this.tileX(x0 - range, zoom)), b = Math.floor(this.tileY(z0 - range, zoom));
+    const nx = Math.floor(this.tileX(x1 + range, zoom)) - a + 1, ny = Math.floor(this.tileY(z1 + range, zoom)) - b + 1;
+    const dem = { zoom, a, b, w: nx * 256, h: ny * 256, data: new Float32Array(nx * ny * 65536) };
+    const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 }), c = canvas.getContext('2d', { willReadFrequently: true });
+    let done = 0, ok = 0;
+    await Promise.all(Array.from({ length: nx * ny }, async (_, i) => {
+      const tx = i % nx, ty = Math.floor(i / nx);
+      try {
+        const img = await bitmap(demURL(zoom, a + tx, b + ty), this.abort.signal); c.drawImage(img, 0, 0); img.close();
+        const d = c.getImageData(0, 0, 256, 256).data;
+        for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const k = (y * 256 + x) * 4; dem.data[(ty * 256 + y) * dem.w + tx * 256 + x] = Math.max(0, d[k] * 256 + d[k + 1] + d[k + 2] / 256 - 32768); }
+        ok++;
+      } catch (e) { if (this.gone) throw e; }
+      onProgress(++done / (nx * ny));
+    }));
+    if (!ok) throw new Error('高度資料載入失敗');
+    return dem;
+  }
+
   sampleDem(x, z) {
-    const { a, b, w, h, data } = this.dem, u = clamp((this.tileX(x, DEM_Z) - a) * 256 - 0.5, 0, w - 1.001), v = clamp((this.tileY(z, DEM_Z) - b) * 256 - 0.5, 0, h - 1.001);
+    const [near, far] = this.dems; if (!far) return this.sampleLayer(near, x, z);
+    const u = (this.tileX(x, near.zoom) - near.a) * 256, v = (this.tileY(z, near.zoom) - near.b) * 256, edge = Math.min(u, v, near.w - u, near.h - v);
+    if (edge <= 0) return this.sampleLayer(far, x, z);
+    const t = Math.min(1, edge / 40), d = this.sampleLayer(near, x, z); // 兩種解析度交界處漸變
+    return t === 1 ? d : d * t + this.sampleLayer(far, x, z) * (1 - t);
+  }
+  sampleLayer({ zoom, a, b, w, h, data }, x, z) {
+    const u = clamp((this.tileX(x, zoom) - a) * 256 - 0.5, 0, w - 1.001), v = clamp((this.tileY(z, zoom) - b) * 256 - 0.5, 0, h - 1.001);
     const i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, k = j * w + i;
     return (data[k] * (1 - f) + data[k + 1] * f) * (1 - g) + (data[k + w] * (1 - f) + data[k + w + 1] * f) * g;
   }
   /** 地面高度：靠近道路時順到路面高度，橋下維持原本地形。near 是附近的路線點。 */
   ground(x, z, spacing, near) {
     let d = this.sampleDem(x, z); if (!near.length) return d;
-    let best = Infinity, at = 0;
-    for (const i of near) { const p = this.route.pts[i], q = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (q < best) { best = q; at = i; } }
+    // 三角形的邊長最多約 1.42 個 spacing：只要這個範圍內的頂點都低於附近最低的路面，再粗的地形也不會蓋住路
+    let best = Infinity, at = 0, lid = Infinity; const touch = (9 + spacing * 1.5) ** 2;
+    for (const i of near) { const p = this.route.pts[i], q = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (q < best) { best = q; at = i; } if (q < touch && p[2] < lid) lid = p[2]; }
     const r = Math.sqrt(best), road = this.route.pts[at][2] - 0.3, flat = this.place.flat, s = this.route.distance(at);
     if (flat) d = road + (d - road) * ease(flat * 0.5, flat, r);
-    if (this.route.onDeck(s)) return Math.min(d, road);
+    if (this.route.onDeck(s)) return Math.min(d, lid - 0.3);
     const inner = 9 + Math.min(spacing, 30) * 1.5;
-    return d + (road - d) * (1 - ease(inner, inner + 35 + Math.abs(d - road) * 1.5, r));
+    return Math.min(lid - 0.3, d + (road - d) * (1 - ease(inner, inner + 35 + Math.abs(d - road) * 1.5, r)));
   }
 
   // ---- 影像圖磚（四元樹，越近越細） ----
@@ -128,13 +146,13 @@ export class Earth {
     } finally { this.busy--; }
   }
   build(n) {
-    const pts = this.route.pts, reach = Math.max(120, this.place.flat ?? 0) + 80, near = [], cx = n.west + n.size / 2, cz = n.north + n.size / 2;
+    const pts = this.route.pts, reach = Math.max(120, this.place.flat ?? 0, n.size / GRID * 1.5) + 80, near = [], cx = n.west + n.size / 2, cz = n.north + n.size / 2;
     for (let i = 0; i < pts.length; i += n.z > 15 ? 1 : 3) if (Math.abs(pts[i][0] - cx) < n.size / 2 + reach && Math.abs(pts[i][1] - cz) < n.size / 2 + reach) near.push(i);
     const N = GRID, step = n.size / N, pos = [], uv = [], idx = [], push = (i, j, drop) => { const x = n.west + i * step, z = n.north + j * step; pos.push(x - cx, this.ground(x, z, step, near) - drop, z - cz); uv.push(i / N, j / N); };
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) push(i, j, 0);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * (N + 1) + i; idx.push(k, k + N + 1, k + 1, k + 1, k + N + 1, k + N + 2); }
     // 四周垂下裙邊，遮住不同細緻度之間的縫
-    const drop = 2 + n.size * 0.04, edge = [];
+    const drop = 2 + n.size * 0.08, edge = [];
     for (let i = 0; i < N; i++) edge.push([i, 0]); for (let j = 0; j < N; j++) edge.push([N, j]); for (let i = N; i > 0; i--) edge.push([i, N]); for (let j = N; j > 0; j--) edge.push([0, j]);
     const base = pos.length / 3; for (const [i, j] of edge) push(i, j, drop);
     edge.forEach(([i, j], e) => { const f = (e + 1) % edge.length, a = j * (N + 1) + i, b = edge[f][1] * (N + 1) + edge[f][0]; idx.push(a, b, base + e, b, base + f, base + e); });
@@ -152,20 +170,21 @@ export class Earth {
     // 以騎士為原點、車頭朝 -z
     const c = Math.cos(p.a), k = Math.sin(p.a);
     this.group.rotation.y = p.a; this.group.position.set(-(p.x * c + p.z * k), -p.h, -(-p.x * k + p.z * c));
-    this.pose = p;
+    this.pose = p; this.showSights(p);
     for (let i = 0; i < (this.boost ? 10 : 2) && this.arrived.length; i++) { const n = this.arrived.shift(); if (this.nodes.get(n.key) === n) this.build(n); else n.image?.close(); }
     if (this.boost || this.clock % 6 === 0) this.select(p);
     this.layRoad(s);
   }
   select(p) {
-    this.maxZoom = Math.max(...this.sources.filter((s) => s.good || s.bad < 4).map((s) => s.max), ROOT_Z);
+    const root = this.rootZoom, range = this.range;
+    this.maxZoom = Math.max(...this.sources.filter((s) => s.good || s.bad < 4).map((s) => s.max), root);
     this.maxZoom = Math.min(this.maxZoom, 18);
     this.wanted = new Set(); this.show = new Set();
-    const x0 = Math.floor(this.tileX(p.x - RANGE, ROOT_Z)), x1 = Math.floor(this.tileX(p.x + RANGE, ROOT_Z)), y0 = Math.floor(this.tileY(p.z - RANGE, ROOT_Z)), y1 = Math.floor(this.tileY(p.z + RANGE, ROOT_Z));
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.visit(this.node(ROOT_Z, x, y), true);
+    const x0 = Math.floor(this.tileX(p.x - range, root)), x1 = Math.floor(this.tileX(p.x + range, root)), y0 = Math.floor(this.tileY(p.z - range, root)), y1 = Math.floor(this.tileY(p.z + range, root));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.visit(this.node(root, x, y), true);
     for (const n of this.nodes.values()) if (n.mesh) n.mesh.visible = this.show.has(n);
-    // 先抓粗的墊底，再由近到遠補細節
-    this.wanted = [...this.wanted].sort((a, b) => (a.z > 14) - (b.z > 14) || a.dist - b.dist || a.z - b.z);
+    // 由粗到細、由近到遠
+    this.wanted = [...this.wanted].sort((a, b) => a.z - b.z || a.dist - b.dist);
     this.missing = this.wanted.length + this.busy + this.arrived.length;
     for (const n of this.wanted) { if (this.busy >= 12) break; this.fetchTile(n); }
     if (this.nodes.size > 220) for (const n of this.nodes.values()) if (this.clock - n.used > 300 && n.state !== 'loading' && n.state !== 'wait') this.drop(n);
@@ -225,8 +244,52 @@ export class Earth {
     const mesh = new THREE.Mesh(b.geometry(), this.mat.lit); mesh.position.set(o.x, o.h, o.z); mesh.frustumCulled = false; return mesh;
   }
 
+  // ---- 景點 ----
+  locatePoint(lat, lon) { const [mx, my] = mercator(lon, lat), k = this.route.scale; return [(mx - this.route.origin[0]) * k, -(my - this.route.origin[1]) * k]; }
+  sight(name, lat, lon, far) {
+    const [x, z] = this.locatePoint(lat, lon); let best = Infinity, s = 0;
+    this.route.pts.forEach((p, i) => { const d = (p[0] - x) ** 2 + (p[1] - z) ** 2; if (d < best) { best = d; s = this.route.distance(i); } });
+    return { name, x, z, s, off: Math.sqrt(best), reach: far ? this.range * 1.3 : 2500 };
+  }
+  label(s) { // 藍底白字的牌子，遠近看起來一樣大
+    const c = document.createElement('canvas'), g = c.getContext('2d'), font = `56px ${SIGN_FONT}`; g.font = font;
+    const w = Math.ceil(g.measureText(s.name).width) + 56, h = 124; c.width = w; c.height = h;
+    g.fillStyle = '#1559a8'; g.strokeStyle = '#fdfefb'; g.lineWidth = 5; g.beginPath(); g.roundRect(4, 4, w - 8, 84, 16); g.fill(); g.stroke();
+    g.fillStyle = '#fdfefb'; g.beginPath(); g.moveTo(w / 2 - 14, 90); g.lineTo(w / 2 + 14, 90); g.lineTo(w / 2, h - 2); g.fill();
+    g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s.name, w / 2, 48);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    const m = s.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, depthTest: false, depthWrite: false, fog: false }));
+    m.center.set(0.5, 0); m.renderOrder = 5; s.ratio = w / h;
+    const tall = { '台北 101': 508, 'The STRAT 高塔': 350, '巨蛋 Sphere': 112, '艾菲爾鐵塔': 330, '凱旋門': 50, '金門大橋': 230 }[s.name] ?? 25;
+    m.position.set(s.x, this.sampleDem(s.x, s.z) + tall, s.z); return m;
+  }
+  showSights(p) {
+    for (const s of this.sights) if (s.sprite) {
+      const d = Math.hypot(s.x - p.x, s.z - p.z), size = Math.max(30, d) * 0.055; // 走太近就淡出，不要擋路
+      s.sprite.visible = d < s.reach && d > 40; s.sprite.scale.set(size * s.ratio, size, 1); s.sprite.material.opacity = clamp((d - 40) / 80, 0, 1);
+    }
+  }
+  /** 剛經過的景點（離路線不太遠的才算） */
+  passed(from, to) { return this.sights.filter((s) => s.off < 2000 && s.s > from && s.s <= to); }
+
+  place3d(b, lat, lon, h, turn = 0) { const [x, z] = this.locatePoint(lat, lon), m = new THREE.Mesh(b.geometry(), this.mat.lit); m.position.set(x, h - 0.5, z); m.rotation.y = turn; return m; }
+  makeVegas() {
+    const h = this.route.at(3000).h, tower = new Builder(), ball = new Builder(), luxor = new Builder();
+    tower.cyl(0, 0, 0, 14, 245, '#e6e2d8', { top: 0.5, n: 16 }).cyl(0, 245, 0, 8, 22, '#cfc9ba', { top: 2.6, n: 20 }).cyl(0, 267, 0, 21, 16, '#4a5a66', { n: 20 }).cyl(0, 283, 0, 21, 14, '#e6e2d8', { top: 0.4, n: 20 }).cyl(0, 297, 0, 3, 53, '#c8281e', { top: 0.2, n: 8 });
+    ball.ball(0, 33, 0, 78, '#3a49b8', 1, 4).ball(0, 33, 0, 78.4, '#5f78e8', 0.55, 4);
+    luxor.cyl(0, 0, 0, 130, 107, '#23272b', { top: 0.01, n: 4, ry: Math.PI / 4 });
+    return [this.place3d(tower, 36.1475, -115.1561, h), this.place3d(ball, 36.1208, -115.1621, h), this.place3d(luxor, 36.0955, -115.1761, h)];
+  }
+  makeParis() {
+    const e = new Builder(), C = '#8a6a4c', arch = new Builder(), S = '#d8cbb0', turn = -this.route.at(1000).a;
+    for (const x of [-1, 1]) for (const z of [-1, 1]) for (const [a, ha, c, hc, r] of [[56, 0, 33, 57, 7], [33, 57, 17, 115, 5.5], [17, 115, 6, 200, 4.5], [6, 200, 1.5, 276, 3.2]]) e.rod([x * a, ha, z * a], [x * c, hc, z * c], r, C, 6);
+    e.box(0, 55, 0, 74, 6, 74, C).box(0, 113, 0, 42, 5, 42, C).box(0, 274, 0, 16, 8, 16, C).cyl(0, 282, 0, 3, 48, C, { top: 0.2, n: 6 });
+    for (const m of [-1, 1]) arch.box(m * 15, 0, 0, 15, 30, 22, S);
+    arch.box(0, 29, 0, 45, 20, 22, S).box(0, 36, 0, 47, 2.5, 24, '#c4b594');
+    return [this.place3d(e, 48.8584, 2.2945, 33, Math.PI / 4), this.place3d(arch, 48.8738, 2.2950, this.route.at(2000).h, turn)];
+  }
   makeTaipei101() {
-    const [mx, my] = mercator(121.56450, 25.03360), k = this.route.scale, x = (mx - this.route.origin[0]) * k, z = -(my - this.route.origin[1]) * k;
+    const [x, z] = this.locatePoint(25.03360, 121.56450);
     const b = new Builder(), G = ['#5f9a94', '#74aca4'], turn = { n: 4, ry: Math.PI / 4 };
     b.cyl(0, 0, 0, 46, 28, '#9fb0ae', { top: 0.95, ...turn }).cyl(0, 28, 0, 40, 85, G[0], { top: 0.76, ...turn });
     for (let i = 0; i < 8; i++) b.cyl(0, 113 + i * 34, 0, 38, 33, G[i % 2], { top: 1, n: 4, ry: Math.PI / 4 }).cyl(0, 113 + i * 34, 0, 30, 34, '#48807b', turn);
@@ -242,6 +305,7 @@ export class Earth {
   dispose() {
     this.gone = true; this.abort.abort(); this.group.removeFromParent();
     for (const n of [...this.nodes.values()]) this.drop(n);
-    this.group.traverse((m) => m.geometry?.dispose()); this.mat.road.dispose();
+    for (const s of this.sights) { s.sprite?.material.map.dispose(); s.sprite?.material.dispose(); }
+    this.group.traverse((m) => { if (!m.isSprite) m.geometry?.dispose(); }); this.mat.road.dispose();
   }
 }

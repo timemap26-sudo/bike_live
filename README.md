@@ -10,14 +10,23 @@
 
 | 地區 | 路線 |
 | --- | --- |
-| 台灣 | 台北北海岸、台北信義路、東北角海岸、墾丁 |
+| 台灣 | 台北北海岸、台北信義路、東北角海岸、墾丁、日月潭、合歡山武嶺、台東三仙台、澎湖跨海大橋 |
 | 舊金山灣區 | 101 公路、280 公路、金門大橋、加州一號公路 |
+| 美國西部 | 大蘇爾、拉斯維加斯大道、紀念碑谷、大峽谷 |
+| 世界名景 | 日本富士山、巴黎香榭麗舍、瑞士少女峰山谷、義大利阿瑪菲海岸、澳洲大洋路、南非查普曼峰 |
 
-- 每條 4.8 到 7.2 公里。騎到終點或時間歸零就結束，**先放下雙手再舉高**就能再騎一次（架在桌上的兩種鏡頭玩法都可以）。
+- 每條 2.4 到 7.2 公里，沿路有景點名牌。騎到終點或時間歸零就結束，**先放下雙手再舉高**就能再騎一次（架在桌上的兩種鏡頭玩法都可以）。
 - 右上角可以切換「空拍視角」和「騎士視角」。
-- 需要網路。影像是平面照片貼在地形上，所以除了金門大橋和台北 101，建築物不會立起來。
+- 需要網路。影像是平面照片貼在地形上，所以只有金門大橋、台北 101、艾菲爾鐵塔、凱旋門和拉斯維加斯的幾座地標是立體的。
 
-## 怎麼玩
+## 玩法
+
+- **闖關**：計時、閃車、拚高分。
+- **兜風**：不計時、不會撞車，會自動跟車和過彎，騎到終點為止。手放下也會以約 60 km/h 慢慢騎，抬手加速；經過景點會報名字。
+
+兩種玩法在真實路線上遇到髮夾彎都會自動減速。
+
+## 怎麼操作
 
 **抬手油門（預設）**
 
@@ -76,17 +85,18 @@ npm test
 | `js/game.js` | 規則、物理、車流 |
 | `js/earth.js` | 真實衛星圖：影像圖磚、地形、路面、橋 |
 | `js/route.js`、`routes.js` | 真實路線；資料由 `tools/routes.py` 產生，要加路線就改那裡 |
+| `js/sights.js` | 景點名牌的名稱與座標 |
 | `js/pose.js` | 相機與 MediaPipe |
 | `js/world.js`、`scenery.js`、`models.js`、`build.js` | three.js 畫面、街景、車輛模型 |
 | `js/audio.js` | 即時合成的音效 |
 | `js/main.js` | 流程、HUD、輸入 |
 
-`fonts/lubrifont-coast.woff2` 只包含介面用到的字。介面或招牌加了新的字，要重新產生子集，否則新字會改用系統字型。
+`fonts/lubrifont-coast.woff2` 與 `lubrifont-sights.woff2`（景點用字，範圍列在 CSS 的 `unicode-range`）只包含介面用到的字。介面或招牌加了新的字，要重新產生子集，否則新字會改用系統字型。
 
 ## 圖資來源
 
 - 台灣影像：[內政部國土測繪中心](https://maps.nlsc.gov.tw/) 正射影像，抓不到時改用 Esri
-- 美國影像：[Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9)（Esri, Maxar, Earthstar Geographics），抓不到時改用 USGS The National Map
+- 美國與其他國家影像：[Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9)（Esri, Maxar, Earthstar Geographics），美國路線抓不到時改用 USGS The National Map
 - 地形：[Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)（Mapzen；SRTM、NED、ETOPO1 等）
 - 路線：© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors（ODbL），由 OSRM 規劃
 
