@@ -51,7 +51,7 @@ export class Game {
       s: 0, x: LANES[2], y: 0, vy: 0, speed: 14, lean: 0,
       curve: 0, hill: 0, bend: { from: 0, to: 0, hill: 0, until: 160 },
       time: 45, score: 0, bonus: 0, energy: 45, combo: 0, comboTime: 0,
-      safe: 0, crashes: 0, teas: 0, near: 0, turbo: false, over: false,
+      safe: 0, crashes: 0, teas: 0, near: 0, turbo: false, throttle: null, over: false,
       stage: 0, nextGate: STAGE, nextId: 1, entities: [],
       nextTraffic: 70, nextHazard: 260, nextTea: 90,
     });
@@ -110,7 +110,8 @@ export class Game {
     }
   }
 
-  /** input: { steer: -1..1, pace: -1|0|1, jump: bool }；回傳這一格發生的事件。 */
+  /** input: { steer: -1..1, pace: -1|0|1, jump: bool, throttle?: 0..1 }；有 throttle 時車速跟著它走，不看 pace 也不耗氮氣。
+   * 回傳這一格發生的事件。 */
   update(dt, input) {
     const events = [];
     if (this.over) return events;
@@ -127,11 +128,13 @@ export class Game {
     this.hill += (this.bend.hill - this.hill) * Math.min(1, dt * 0.5);
 
     // 速度
-    this.turbo = input.pace > 0 && this.energy > 0 && this.y < 0.01 || (this.turbo && this.y > 0);
-    if (this.turbo) this.energy = Math.max(0, this.energy - 22 * dt);
-    const goal = this.turbo ? TURBO : input.pace > 0 ? CRUISE + 3 : input.pace < 0 ? BRAKE : CRUISE;
-    const rate = goal > this.speed ? (this.turbo ? 19 : 11) : (input.pace < 0 ? 28 : 10);
-    this.speed += clamp(goal - this.speed, -rate * dt, rate * dt);
+    this.throttle = input.throttle ?? null;
+    if (this.throttle === null) this.paceSpeed(dt, input);
+    else {
+      const goal = BRAKE + (TURBO - BRAKE) * clamp(this.throttle, 0, 1);
+      this.turbo = goal > 44;
+      this.speed += clamp(goal - this.speed, -20 * dt, (11 + 8 * this.throttle) * dt);
+    }
 
     // 壓車：車身傾斜帶出橫移；彎道會把人往外甩
     this.lean += (clamp(input.steer, -1, 1) - this.lean) * Math.min(1, dt * 9);
@@ -168,6 +171,15 @@ export class Game {
     this.time -= dt;
     if (this.time <= 0) { this.time = 0; this.over = true; events.push({ type: 'over' }); }
     return events;
+  }
+
+  /** 前趴衝刺、後坐煞車的三段式車速 */
+  paceSpeed(dt, input) {
+    this.turbo = input.pace > 0 && this.energy > 0 && this.y < 0.01 || (this.turbo && this.y > 0);
+    if (this.turbo) this.energy = Math.max(0, this.energy - 22 * dt);
+    const goal = this.turbo ? TURBO : input.pace > 0 ? CRUISE + 3 : input.pace < 0 ? BRAKE : CRUISE;
+    const rate = goal > this.speed ? (this.turbo ? 19 : 11) : (input.pace < 0 ? 28 : 10);
+    this.speed += clamp(goal - this.speed, -rate * dt, rate * dt);
   }
 
   moveTraffic(dt) {

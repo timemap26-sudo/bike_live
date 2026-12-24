@@ -77,8 +77,8 @@ dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; } dd { font:
 [data-state=ride] #corner { display: flex; }
 #corner button { background: rgb(16 32 34 / .55); border-radius: 12px; padding: 0 16px; font-size: 16px; }
 .pads { position: absolute; inset: auto max(22px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left)); display: none; gap: 14px; justify-content: flex-end; pointer-events: none; }
-[data-input=touch] .pads, [data-input=held] .pads { display: flex; }
-[data-input=held] #padBrake, [data-input=held] #padTurbo { display: none; }
+[data-input=touch] .pads, [data-input=held] .pads, [data-input=arms] .pads { display: flex; }
+[data-input=held] #padBrake, [data-input=held] #padTurbo, [data-input=arms] #padBrake, [data-input=arms] #padTurbo { display: none; }
 .pads button { pointer-events: auto; touch-action: none; width: 92px; height: 92px; border-radius: 50%; background: var(--blue); box-shadow: inset 0 0 0 4px var(--white); font: 26px/1 var(--display); }
 .pads .on { background: var(--yellow); color: var(--ink); } #padBrake { margin-right: auto; }
 
@@ -86,6 +86,7 @@ dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; } dd { font:
   #menu { grid-template: "title" 1fr "moves" auto "sign" auto / minmax(0, 1fr); gap: 20px; }
   #menu .sign { width: min(560px, 100%); justify-self: center; }
   #menu fieldset:first-child { grid-template-columns: 1fr 1fr; }
+  #menu fieldset:first-child label:last-child { grid-column: 1 / -1; }
   #ready { grid-template-columns: minmax(0, 1fr); align-content: center; } #preview { max-height: 46vh; } #ready .sign p { min-height: 3em; }
 }
 @media (max-width: 520px) { .moves { gap: 6px; } .moves b { font-size: 20px; } .moves span { font-size: 13px; } .sign { padding: 20px; } .score b { font-size: 34px; } .time b { font-size: 42px; } #corner button { padding: 0 10px; font-size: 14px; } #mute { display: none; } }

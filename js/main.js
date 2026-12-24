@@ -15,7 +15,7 @@ const store = {
 await Promise.race([document.fonts.load(`40px ${SIGN_FONT}`, SIGN_TEXT), new Promise((r) => setTimeout(r, 3000))]).catch(() => {});
 
 const world = new World($('view')), camera = new PoseCamera(), sound = new Sound();
-let game = new Game(), state = 'boot', input = 'stand', control = new RiderControl();
+let game = new Game(), state = 'boot', input = 'arms', control = new RiderControl('arms');
 let calibrator = null, countdown = 0, lostSince = 0, wake = null, flow = 0;
 
 const setState = (s) => { state = s; document.body.dataset.state = s; world.menu = s === 'menu'; if (s === 'ride') keepAwake(); };
@@ -53,6 +53,7 @@ function readInput() {
     pace: held('ArrowUp', 'KeyW') || pads.turbo ? 1 : held('ArrowDown', 'KeyS') || pads.brake ? -1 : pose.pace,
     jump: jumpNow,
   };
+  if (out.pace === 0) out.throttle = pose.throttle; // 按鍵優先
   jumpNow = false;
   return out;
 }
@@ -64,6 +65,7 @@ const MESSAGES = {
   far: ['靠近一點', '人在畫面裡太小了。'],
   moving: ['坐好別動', '雙手握拳舉在胸前，像握著重機把手。'],
   ok: ['坐好別動', '雙手握拳舉在胸前，像握著重機把手。'],
+  arms: ['坐好別動', '身體坐正，雙手自然放下。開始後雙手向兩側抬起來加速。'],
   held: ['拿正 iPad', '雙手拿好、螢幕打直，看著鏡頭別動。記得鎖定螢幕旋轉。'],
 };
 function say(title, text) { if ($('readyTitle').textContent !== title) $('readyTitle').textContent = title; if ($('readyText').textContent !== text) $('readyText').textContent = text; }
@@ -72,7 +74,7 @@ const bar = (v) => { $('readyBar').style.width = `${Math.round(v * 100)}%`; };
 async function startCamera() {
   const mine = ++flow;
   const mode = document.querySelector('[name=mode]:checked').value, sense = +document.querySelector('[name=sense]:checked').value;
-  store.set('mode', mode); store.set('sense', sense);
+  store.set('rideMode', mode); store.set('sense', sense);
   setInput(mode); control = new RiderControl(mode, sense); calibrator = null;
   $('readyRetry').hidden = true; setState('ready'); bar(0);
   say('準備鏡頭', '請允許使用相機。影像只在這台裝置上辨識，不會錄影也不會上傳。');
@@ -165,7 +167,7 @@ function frame(now) {
     camera.draw($('preview'), { guide: true });
     if (calibrator && poseDt) {
       const hint = calibrator.push(camera.features, camera.aspect);
-      say(...(MESSAGES[(hint === 'ok' || hint === 'moving') && input === 'held' ? 'held' : hint])); bar(calibrator.progress);
+      say(...(MESSAGES[(hint === 'ok' || hint === 'moving') && input !== 'stand' ? input : hint])); bar(calibrator.progress);
       if (calibrator.done) { control.neutral = calibrator.result(); control.reset(); calibrator = null; recentering ? (recentering = false, resume()) : begin(); }
     }
   }
@@ -190,9 +192,13 @@ function frame(now) {
 
 {
   const pick = (name, v) => { const el = [...document.querySelectorAll(`[name=${name}]`)].find((i) => i.value === String(v)); if (el) el.checked = true; };
-  pick('mode', store.get('mode', 'stand')); pick('sense', store.get('sense', 1));
+  pick('mode', store.get('rideMode', 'arms')); pick('sense', store.get('sense', 1));
+  // 選單的操作說明跟著選擇的模式換
+  const show = () => { const arms = document.querySelector('[name=mode]:checked').value === 'arms'; for (const el of document.querySelectorAll('.moves')) el.hidden = (el.id === 'movesArms') !== arms; };
+  for (const el of document.querySelectorAll('[name=mode]')) el.addEventListener('change', show);
+  show();
 }
-setInput('stand'); showBest(); setState('menu'); requestAnimationFrame(frame);
+setInput('arms'); showBest(); setState('menu'); requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && self === top && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // 測試與除錯用
 window.bikeLive = { get game() { return game; }, get state() { return state; }, get control() { return control; }, camera, world };

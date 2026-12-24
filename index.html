@@ -4,7 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>壓車 Bike Live</title>
-<meta name="description" content="用 iPad 前鏡頭玩的重機遊戲：在海岸公路上，身體往哪邊倒，車就往哪邊壓。">
+<meta name="description" content="用 iPad 前鏡頭玩的重機遊戲：在海岸公路上，身體側彎就轉彎，手抬越高車越快。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="壓車 Bike Live：用身體騎重機">
+<meta property="og:description" content="身體側彎就轉彎，手抬越高車越快。用 iPad 前鏡頭就能玩，打開網頁直接上路。">
+<meta property="og:url" content="https://timemap26-sudo.github.io/bike_live/">
+<meta property="og:image" content="https://timemap26-sudo.github.io/bike_live/share/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="zh_TW">
+<meta name="twitter:card" content="summary_large_image">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:">
 <meta name="theme-color" content="#1a7cc2">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -37,12 +46,13 @@
 <main id="menu" class="screen">
   <header>
     <h1>壓車</h1>
-    <p>騎重機跑海岸公路。身體往哪邊倒，車就往哪邊壓。</p>
+    <p>騎重機跑海岸公路。身體側彎就轉彎，手抬越高車越快。</p>
   </header>
   <form id="setup" class="sign">
     <fieldset>
-      <legend>iPad 怎麼放</legend>
-      <label><input type="radio" name="mode" value="stand" checked><span><b>架在桌上</b>用身體騎，建議</span></label>
+      <legend>怎麼騎</legend>
+      <label><input type="radio" name="mode" value="arms" checked><span><b>抬手油門</b>架在桌上，手越高越快</span></label>
+      <label><input type="radio" name="mode" value="stand"><span><b>前趴衝刺</b>架在桌上，前後傾控速</span></label>
       <label><input type="radio" name="mode" value="held"><span><b>雙手拿著</b>iPad 當把手轉</span></label>
     </fieldset>
     <fieldset class="row">
@@ -55,7 +65,13 @@
     <button id="touch" class="plain" type="button">不用鏡頭，改用手指玩</button>
     <p id="best"></p>
   </form>
-  <ul class="moves" aria-label="操作方式">
+  <ul id="movesArms" class="moves" aria-label="操作方式">
+    <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><g transform="rotate(20 50 84)"><circle cx="50" cy="30" r="10"/><path d="M38 45q12-5 24 0l-3 33H41z"/><path class="line" d="M39 49 20 56M61 49l19 7"/></g></svg><b>身體側彎</b><span>彎多少，轉多少</span></li>
+    <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><circle cx="50" cy="30" r="10"/><path d="M38 45q12-5 24 0l-3 33H41z"/><path class="line" d="M39 49 18 28M61 49l21-21"/></svg><b>雙手抬高</b><span>向兩側抬，越高越快</span></li>
+    <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><circle cx="50" cy="30" r="10"/><path d="M38 45q12-5 24 0l-3 33H41z"/><path class="line" d="M39 49 28 72M61 49l11 23"/></svg><b>雙手放下</b><span>慢下來</span></li>
+    <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><rect x="22" y="24" width="56" height="42" rx="6"/><path class="line" d="M34 80h32"/></svg><b>按「跳」</b><span>跳過圍欄，也可以繞開</span></li>
+  </ul>
+  <ul class="moves" hidden aria-label="操作方式">
     <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><g transform="rotate(20 50 84)"><circle cx="50" cy="30" r="10"/><path d="M34 47q16-8 32 0l-3 27H37z"/><path class="line" d="M35 50 24 66M65 50l11 16M17 68h66"/></g></svg><b>左右倒</b><span>轉彎、閃車</span></li>
     <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><circle cx="66" cy="33" r="10"/><path d="M57 42 28 60l8 16 30-18z"/><path class="line" d="M61 49l15 14M14 34h22M10 46h16M80 50v20"/></svg><b>往前趴</b><span>衝刺，耗氮氣</span></li>
     <li><svg viewBox="0 0 100 100"><circle class="disc" cx="50" cy="50" r="48"/><circle cx="30" cy="30" r="10"/><path d="M27 43h14l7 32H31z"/><path class="line" d="M38 49l30 7M72 44v24M88 32H64m8-8-9 8 9 8"/></svg><b>往後坐</b><span>煞車</span></li>
