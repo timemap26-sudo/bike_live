@@ -44,14 +44,15 @@ export const stageOf = (s) => Math.max(0, Math.floor(s / STAGE));
 export const zoneOf = (s) => ZONES[stageOf(s) % ZONES.length];
 
 export class Game {
-  constructor(random = Math.random) { this.random = random; this.reset(); }
+  /** route：真實路線（見 route.js），彎道照實際道路走，騎到終點就結束；沒給就是無盡的海岸公路 */
+  constructor(random = Math.random, route = null) { this.random = random; this.route = route; this.reset(); }
 
   reset() {
     Object.assign(this, {
       s: 0, x: LANES[2], y: 0, vy: 0, speed: 14, lean: 0,
       curve: 0, hill: 0, bend: { from: 0, to: 0, hill: 0, until: 160 },
-      time: 45, score: 0, bonus: 0, energy: 45, combo: 0, comboTime: 0,
-      safe: 0, crashes: 0, teas: 0, near: 0, turbo: false, throttle: null, over: false,
+      time: this.route ? 60 : 45, score: 0, bonus: 0, energy: 45, combo: 0, comboTime: 0,
+      safe: 0, crashes: 0, teas: 0, near: 0, turbo: false, throttle: null, over: false, finished: false,
       stage: 0, nextGate: STAGE, nextId: 1, entities: [],
       nextTraffic: 70, nextHazard: 260, nextTea: 90,
     });
@@ -68,7 +69,7 @@ export class Game {
   spawn() {
     const horizon = this.s + VIEW;
     const level = Math.min(1, this.stage / 8);
-    while (this.nextGate < horizon) { this.add('gate', 0, this.nextGate); this.nextGate += STAGE; }
+    while (this.nextGate < horizon && this.nextGate <= (this.route?.length ?? Infinity)) { this.add('gate', 0, this.nextGate); this.nextGate += STAGE; }
     while (this.nextTraffic < horizon) {
       const lane = Math.floor(this.random() * 4);
       let kind = this.pick(TRAFFIC);
@@ -117,15 +118,18 @@ export class Game {
     if (this.over) return events;
 
     // 路線：彎道與起伏慢慢變化
-    if (this.s > this.bend.until) {
+    if (this.route) this.curve = this.route.curveAt(this.s);
+    else if (this.s > this.bend.until) {
       const sharp = 0.0012 + 0.0022 * Math.min(1, 0.35 + this.stage / 5);
       const straight = this.random() < 0.25;
       this.bend.to = straight ? 0 : (this.random() < 0.5 ? -1 : 1) * sharp * (0.5 + this.random() * 0.5);
       this.bend.hill = (this.random() - 0.5) * 0.0011;
       this.bend.until = this.s + 110 + this.random() * 170;
     }
-    this.curve += (this.bend.to - this.curve) * Math.min(1, dt * 0.9);
-    this.hill += (this.bend.hill - this.hill) * Math.min(1, dt * 0.5);
+    if (!this.route) {
+      this.curve += (this.bend.to - this.curve) * Math.min(1, dt * 0.9);
+      this.hill += (this.bend.hill - this.hill) * Math.min(1, dt * 0.5);
+    }
 
     // 速度
     this.throttle = input.throttle ?? null;
@@ -168,6 +172,11 @@ export class Game {
     this.entities = this.entities.filter((e) => !e.gone && e.s > this.s - BEHIND);
     this.spawn();
 
+    if (this.route && this.s >= this.route.length) { // 騎完全程，剩下的時間換成分數
+      this.bonus += Math.ceil(this.time) * 20; this.score = Math.floor(this.s) + this.bonus;
+      this.over = this.finished = true; events.push({ type: 'finish' });
+      return events;
+    }
     this.time -= dt;
     if (this.time <= 0) { this.time = 0; this.over = true; events.push({ type: 'over' }); }
     return events;
@@ -203,8 +212,9 @@ export class Game {
       if (k.marker) {
         if (!e.passed && this.s >= e.s) {
           e.passed = true;
+          if (this.route && e.s >= this.route.length) continue; // 終點
           this.stage = stageOf(this.s);
-          const gain = Math.max(28, 42 - 2 * this.stage);
+          const gain = this.route ? 50 : Math.max(28, 42 - 2 * this.stage); // 真實路線以騎到終點為主，時間給寬一點
           this.time += gain;
           events.push({ type: 'gate', gain, zone: zoneOf(this.s) });
         }

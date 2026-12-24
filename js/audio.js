@@ -52,6 +52,7 @@ export class Sound {
       gate: () => [523, 659, 784, 1047].forEach((f, i) => this.tone(f, i * 0.09, 0.25)),
       jump: () => this.tone(260, 0, 0.25, 'sine', 0.3, 620), land: () => this.burst(180, 0.18, 0.7, 80),
       tick: () => this.tone(660, 0, 0.12, 'square', 0.1), go: () => this.tone(1320, 0, 0.45, 'square', 0.12),
+      finish: () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => this.tone(f, i * 0.1, 0.35)),
       over: () => [523, 440, 349, 262].forEach((f, i) => this.tone(f, i * 0.17, 0.32)),
     };
     T[e.type]?.();
