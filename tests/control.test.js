@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { features, Calibrator, RiderControl } from '../js/control.js';
+import { features, Calibrator, RiderControl, HandsUp } from '../js/control.js';
 
 const ASPECT = 4 / 3, DT = 1 / 24;
 
@@ -106,4 +106,14 @@ test('抬手油門：手短暫被擋住維持車速，太久就收油門', () =>
   assert.equal(full, 1);
   assert.equal(hold(c, hidden, 8).throttle, 1);
   assert.equal(hold(c, hidden, 60).throttle, 0);
+});
+
+test('雙手舉高再騎一次：衝線時手還舉著不算，要放下再舉', () => {
+  const h = new HandsUp(), n = (pose, count) => { let hit = 0; for (let i = 0; i < count; i++) hit += h.update(pose && person(pose), DT); return hit; };
+  assert.equal(n({ arms: 1.2 }, 60), 0);
+  assert.equal(n({ arms: -1.4 }, 12), 0);
+  assert.equal(n({ arms: 0 }, 40), 0);
+  assert.equal(n(null, 5), 0);
+  assert.equal(n({ arms: 1.2 }, 10), 0);
+  assert.equal(n({ arms: 1.2 }, 60), 1);
 });

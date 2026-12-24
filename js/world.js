@@ -43,7 +43,7 @@ export class World {
       shadow: new THREE.MeshBasicMaterial({ color: '#0c1014', transparent: true, opacity: 0.38, depthWrite: false }),
     };
     this.yaw = 0; this.look = null; this.shake = 0; this.frame = 0;
-    this.menu = true;
+    this.menu = true; this.aerial = true;
     this.makeSky(); this.makeBeam(); this.makeCockpit(); this.makeRoad();
     this.entities = new Map(); this.pools = {}; this.kinds = {};
     for (const [kind, make] of Object.entries(MODELS)) this.kinds[kind] = make().map((p) => this.bake(p));
@@ -76,6 +76,7 @@ export class World {
       if (repeat) t.wrapT = THREE.RepeatWrapping; return t;
     };
     this.mat.road.map = tex(drawRoad, true);
+    this.plainRoad = this.mat.road.clone(); this.plainRoad.map = tex((c) => drawRoad(c, false), true); // 國外路段不寫「慢」
     this.mat.sign.map = tex(drawSigns);
     const road = new THREE.PlaneGeometry(15, SEG, 2, 10).rotateX(-Math.PI / 2).translate(0, 0, -SEG / 2);
     this.templates = Object.fromEntries(Object.entries(SEGMENTS).map(([name, make]) => [name, this.bake(make())]));
@@ -235,52 +236,79 @@ export class World {
   tune(fps) { if (fps < 42 && this.ratio > 1) { this.ratio = Math.max(1, this.ratio - 0.25); this.renderer.setPixelRatio(this.ratio); this.resize(); } }
 
   syncEntities(g, time) {
-    const alive = new Set();
+    const alive = new Set(), earth = this.earth;
     for (const e of g.entities) {
       const z = -(e.s - g.s); if (z < -310) continue;
+      const at = earth?.locate(e.s, e.x);
       alive.add(e.id);
       let m = this.entities.get(e.id);
       if (!m) {
         const list = this.kinds[e.kind], v = (e.tint ?? 0) % list.length, key = e.kind + v;
         m = (this.pools[key] ??= []).pop() ?? this.instance(list[v]); m.userData.key = key;
-        m.rotation.set(0, 0, 0); this.scene.add(m); this.entities.set(e.id, m);
+        m.rotation.set(0, 0, 0, 'YXZ'); this.scene.add(m); this.entities.set(e.id, m);
       }
-      m.position.set(e.x, 0, z);
-      if (e.kind === 'tea') { const y = (e.high ? 1.75 : 0.55) + Math.sin(time * 3 + e.id) * 0.08; m.position.y = y; m.rotation.y = time * 1.6 + e.id; if (m.userData.shadow) m.userData.shadow.position.y = 0.05 - y; }
-      if (e.hit) m.rotation.y = Math.sin(time * 9) * 0.06;
+      if (at) { m.position.set(at.x, at.y, at.z); m.rotation.set(at.slope, at.turn, 0); } else m.position.set(e.x, 0, z);
+      if (e.kind === 'tea') { const y = (e.high ? 1.75 : 0.55) + Math.sin(time * 3 + e.id) * 0.08; m.position.y = y + (at?.y ?? 0); m.rotation.y = time * 1.6 + e.id; if (m.userData.shadow) m.userData.shadow.position.y = 0.05 - y; }
+      if (e.hit) m.rotation.y = (at?.turn ?? 0) + Math.sin(time * 9) * 0.06;
     }
     for (const [id, m] of this.entities) if (!alive.has(id)) { this.scene.remove(m); this.pools[m.userData.key].push(m); this.entities.delete(id); }
   }
 
+  /** 換成真實衛星圖（Earth）或換回海岸公路（null） */
+  setEarth(earth) {
+    if (this.earth) this.earth.group.removeFromParent();
+    this.earth = earth; this.look = null;
+    if (earth) this.scene.add(earth.group);
+    for (const s of this.segments) s.group.visible = !earth;
+    [this.scene.fog.near, this.scene.fog.far] = earth ? [900, 8000] : [40, 300];
+    this.camera.near = earth ? 0.2 : 0.12; this.camera.far = earth ? 12000 : 900;
+    this.rearCamera.far = earth ? 6000 : 900; this.rearCamera.updateProjectionMatrix();
+  }
+
   render(g, dt, time) {
     this.frame++;
-    bend.value.set(g.curve, g.hill);
-    this.yaw += g.curve * 2 * g.speed * dt; this.sky.yaw.value = this.yaw;
-    this.applyLook(zoneOf(g.s).id, Math.min(1, dt * 1.2));
-    this.placeSegments(g.s, time); this.syncEntities(g, time);
+    const earth = this.earth; let slope = 0;
+    if (earth) {
+      bend.value.set(0, 0); earth.update(g.s); slope = earth.route.slope(g.s);
+      this.applyLook('earth', 1);
+      const a = earth.pose.a, d = this.sky.disc.value, x = d.x, z = d.z; // 太陽固定在天上，不跟著車頭轉
+      this.sky.yaw.value = a; d.set(x * Math.cos(a) + z * Math.sin(a), d.y, -x * Math.sin(a) + z * Math.cos(a));
+    } else {
+      bend.value.set(g.curve, g.hill);
+      this.yaw += g.curve * 2 * g.speed * dt; this.sky.yaw.value = this.yaw;
+      this.applyLook(zoneOf(g.s).id, Math.min(1, dt * 1.2));
+      this.placeSegments(g.s, time);
+    }
+    this.syncEntities(g, time);
     const fast = Math.max(0, (g.speed - 35) / 17), cam = this.camera;
     this.shake = Math.max(0, this.shake - dt * 1.8);
 
-    this.cockpit.visible = !this.menu; this.heroMesh.visible = this.menu;
-    this.streaks.visible = !this.menu;
+    const high = !this.menu && !!earth && this.aerial, blink = g.safe <= 0 || Math.floor(time * 12) % 3 > 0;
+    this.cockpit.visible = !this.menu && !high; this.heroMesh.visible = this.menu || (high && blink);
+    this.streaks.visible = !this.menu && !high;
     this.beam.visible = this.beam.material.opacity > 0.02; this.beam.position.set(g.x, 0.07, 0); this.beam.rotation.y = -g.lean * 0.06;
     if (this.menu) {
       const a = Math.sin(time * 0.17) * 0.5 - 0.55, narrow = cam.aspect < 1;
-      this.heroMesh.position.set(g.x, g.y, 0); this.heroMesh.rotation.z = -g.lean * 0.5;
+      this.heroMesh.position.set(g.x, g.y, 0); this.heroMesh.rotation.set(slope, 0, -g.lean * 0.5);
       const far = narrow ? 5.6 : 3.9; cam.position.set(g.x + Math.sin(a) * far, narrow ? 2 : 1.5, Math.cos(a) * far);
       cam.rotation.set(narrow ? -0.24 : 0.02, a + (narrow ? 0 : -0.03), 0);
       cam.fov += (58 - cam.fov) * Math.min(1, dt * 4);
+    } else if (high) { // 空拍視角：從後上方看著騎士，衛星圖看得比較完整
+      const jolt = () => (Math.random() - 0.5) * this.shake * 0.5;
+      this.heroMesh.position.set(g.x, g.y, 0); this.heroMesh.rotation.set(slope, 0, -g.lean * 0.6);
+      cam.position.set(g.x * 0.75 + jolt(), 11 + jolt(), 15); cam.rotation.set(-0.36 + slope, -g.curve * 14, -g.lean * 0.1);
+      cam.fov += (Math.max(56, this.fov - 8) + fast * 10 - cam.fov) * Math.min(1, dt * 4);
     } else {
       const bump = Math.sin(time * 31) * 0.0035 * Math.min(1, g.speed / 20);
       cam.position.set(g.x + (Math.random() - 0.5) * this.shake * 0.2, 1.42 + g.y + bump + (Math.random() - 0.5) * this.shake * 0.15, 0);
-      cam.rotation.set(-0.06 + g.vy * 0.012, -g.curve * 9 - g.lean * 0.05, -g.lean * 0.36 + Math.sin(time * 40) * this.shake * 0.05);
+      cam.rotation.set(-0.06 + slope + g.vy * 0.012, -g.curve * 9 - g.lean * 0.05, -g.lean * 0.36 + Math.sin(time * 40) * this.shake * 0.05);
       cam.fov += (this.fov + fast * 12 - cam.fov) * Math.min(1, dt * 4);
       this.bar.rotation.set(0, -g.lean * 0.1, -g.lean * 0.14);
       this.bar.position.y = -0.37 - g.vy * 0.006 + bump * 0.6;
 
       this.streaks.material.opacity = fast * 0.5; this.streaks.position.z = (time * 26) % 1.8;
       if (this.frame % 4 === 0) this.drawDash(g);
-      this.cockpit.visible = g.safe <= 0 || Math.floor(time * 12) % 3 > 0;
+      this.cockpit.visible = blink;
       if (this.frame % 2 === 0) this.renderRear(g);
     }
     cam.updateProjectionMatrix();
@@ -289,10 +317,10 @@ export class World {
   renderRear(g) {
     const hide = [];
     const off = (o) => { if (o.visible) { o.visible = false; hide.push(o); } };
-    for (const s of this.segments) if (s.group.position.z < -SEG * 0.9) off(s.group);
+    if (!this.earth) for (const s of this.segments) if (s.group.position.z < -SEG * 0.9) off(s.group);
     for (const m of this.entities.values()) if (m.position.z < -6) off(m);
     off(this.cockpit); off(this.streaks);
-    this.rearCamera.position.set(g.x + 0.4, 1.7 + g.y, 0.6); this.rearCamera.rotation.set(0, Math.PI, g.lean * 0.36);
+    this.rearCamera.position.set(g.x + 0.4, 1.7 + g.y, 0.6); this.rearCamera.rotation.set(-(this.earth?.route.slope(g.s) ?? 0), Math.PI, g.lean * 0.36);
     off(this.beam);
     this.renderer.setRenderTarget(this.rear); this.renderer.render(this.scene, this.rearCamera); this.renderer.setRenderTarget(null);
     for (const o of hide) o.visible = true;

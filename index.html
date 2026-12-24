@@ -14,7 +14,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:locale" content="zh_TW">
 <meta name="twitter:card" content="summary_large_image">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: data:; worker-src 'self' blob:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' blob: data: https://s3.amazonaws.com https://wmts.nlsc.gov.tw https://services.arcgisonline.com https://basemap.nationalmap.gov; worker-src 'self' blob:">
 <meta name="theme-color" content="#1a7cc2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -31,6 +31,8 @@
 <div id="hud" aria-live="off">
   <div class="time"><b id="time">45</b><span id="zone">斷崖公路</span></div>
   <div class="score"><b id="score">0</b><span id="combo"></span></div>
+  <div id="speedo"><b id="speed">0</b> km/h</div>
+  <canvas id="selfView"></canvas>
   <div id="toast" role="status"></div>
   <div class="pads">
     <button id="padBrake" type="button">煞車</button>
@@ -38,7 +40,9 @@
     <button id="padTurbo" type="button">衝刺</button>
   </div>
 </div>
+<p id="credit"></p>
 <div id="corner">
+  <button id="viewMode" type="button" hidden>騎士視角</button>
   <button id="mute" type="button" aria-pressed="false">聲音開</button>
   <button id="pause" type="button">暫停</button>
 </div>
@@ -49,6 +53,11 @@
     <p>騎重機跑海岸公路。身體側彎就轉彎，手抬越高車越快。</p>
   </header>
   <form id="setup" class="sign">
+    <div class="place">
+      <label for="place">在哪裡騎</label>
+      <select id="place"><option value="coast">海岸公路（遊戲場景）</option></select>
+      <p id="placeNote" role="status"></p>
+    </div>
     <fieldset>
       <legend>怎麼騎</legend>
       <label><input type="radio" name="mode" value="arms" checked><span><b>抬手油門</b>架在桌上，手越高越快</span></label>
@@ -108,6 +117,7 @@
     <h2 id="overTitle">時間到</h2>
     <p class="total"><b id="overScore">0</b> 分</p>
     <dl id="overStats"></dl>
+    <div id="handsHint" hidden><p id="handsText">雙手舉高，再騎一次</p><div class="bar"><i id="handsBar"></i></div></div>
     <button id="again" class="go" type="button">再騎一趟</button>
     <button id="home" class="plain" type="button">回主選單</button>
   </div>

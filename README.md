@@ -4,6 +4,19 @@
 
 **直接玩：** <https://timemap26-sudo.github.io/bike_live/>（請用 Safari 開啟，並允許使用相機）
 
+## 在哪裡騎
+
+選單可以選地點。除了原本的「海岸公路」遊戲場景，還有**真實衛星圖**：衛星影像貼在真實地形上，沿著真實道路騎到終點。
+
+| 地區 | 路線 |
+| --- | --- |
+| 台灣 | 台北北海岸、台北信義路、東北角海岸、墾丁 |
+| 舊金山灣區 | 101 公路、280 公路、金門大橋、加州一號公路 |
+
+- 每條 4.8 到 7.2 公里。騎到終點或時間歸零就結束，**先放下雙手再舉高**就能再騎一次（架在桌上的兩種鏡頭玩法都可以）。
+- 右上角可以切換「空拍視角」和「騎士視角」。
+- 需要網路。影像是平面照片貼在地形上，所以除了金門大橋和台北 101，建築物不會立起來。
+
 ## 怎麼玩
 
 **抬手油門（預設）**
@@ -39,7 +52,9 @@
 
 ## 隱私
 
-影像只在裝置上辨識，不會錄影、不會存檔，也不會上傳。所有程式與模型都放在這個 repo，頁面的 CSP 也禁止連到其他網站。
+影像只在裝置上辨識，不會錄影、不會存檔，也不會上傳。所有程式與模型都放在這個 repo。
+
+選真實衛星圖時，會向下列圖資網站下載地圖圖磚（對方會看到 IP 與圖磚編號，和一般線上地圖一樣）；頁面的 CSP 禁止連到其他網站。
 
 ## 開發
 
@@ -59,12 +74,21 @@ npm test
 | --- | --- |
 | `js/control.js` | 身體關鍵點 → 轉向、油門、衝刺、煞車、跳躍（手感門檻都在這裡） |
 | `js/game.js` | 規則、物理、車流 |
+| `js/earth.js` | 真實衛星圖：影像圖磚、地形、路面、橋 |
+| `js/route.js`、`routes.js` | 真實路線；資料由 `tools/routes.py` 產生，要加路線就改那裡 |
 | `js/pose.js` | 相機與 MediaPipe |
 | `js/world.js`、`scenery.js`、`models.js`、`build.js` | three.js 畫面、街景、車輛模型 |
 | `js/audio.js` | 即時合成的音效 |
 | `js/main.js` | 流程、HUD、輸入 |
 
 `fonts/lubrifont-coast.woff2` 只包含介面用到的字。介面或招牌加了新的字，要重新產生子集，否則新字會改用系統字型。
+
+## 圖資來源
+
+- 台灣影像：[內政部國土測繪中心](https://maps.nlsc.gov.tw/) 正射影像，抓不到時改用 Esri
+- 美國影像：[Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9)（Esri, Maxar, Earthstar Geographics），抓不到時改用 USGS The National Map
+- 地形：[Terrain Tiles on AWS](https://registry.opendata.aws/terrain-tiles/)（Mapzen；SRTM、NED、ETOPO1 等）
+- 路線：© [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors（ODbL），由 OSRM 規劃
 
 ## 第三方授權
 

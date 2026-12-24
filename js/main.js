@@ -1,7 +1,9 @@
 import { Game, autopilot, STAGE } from './game.js';
 import { World } from './world.js';
 import { PoseCamera } from './pose.js';
-import { RiderControl, Calibrator, clamp } from './control.js';
+import { RiderControl, Calibrator, HandsUp, clamp } from './control.js';
+import { Earth } from './earth.js';
+import { PLACES } from './routes.js';
 import { Sound } from './audio.js';
 import { SIGN_TEXT, SIGN_FONT } from './scenery.js';
 
@@ -16,7 +18,8 @@ await Promise.race([document.fonts.load(`40px ${SIGN_FONT}`, SIGN_TEXT), new Pro
 
 const world = new World($('view')), camera = new PoseCamera(), sound = new Sound();
 let game = new Game(), state = 'boot', input = 'arms', control = new RiderControl('arms');
-let calibrator = null, countdown = 0, lostSince = 0, wake = null, flow = 0;
+let calibrator = null, countdown = 0, lostSince = 0, wake = null, flow = 0, handsUp = new HandsUp();
+let earth = null, place = 'coast', mapReady = Promise.resolve(), mapProgress = 1; // 真實衛星圖
 
 const setState = (s) => { state = s; document.body.dataset.state = s; world.menu = s === 'menu'; if (s === 'ride') keepAwake(); };
 const setInput = (i) => { input = i; document.body.dataset.input = i; world.showSelf(i !== 'touch'); };
@@ -58,6 +61,44 @@ function readInput() {
   return out;
 }
 
+// ---- 選地點 ----
+const newGame = () => new Game(Math.random, earth?.route ?? null);
+const bestKey = () => (place === 'coast' ? 'best' : `best.${place}`);
+/** 換地點。衛星圖載入完才換過去；失敗就留在原地並讓 mapReady 失敗。 */
+function choosePlace(id) {
+  const data = PLACES.find((p) => p.id === id); place = data ? id : 'coast'; store.set('place', place);
+  if (loadingEarth) { loadingEarth.dispose(); loadingEarth = null; }
+  showBest(); note('');
+  if (earth?.place === data) { mapReady = Promise.resolve(); return mapReady; }
+  if (!data) { swapEarth(null); mapReady = Promise.resolve(); return mapReady; }
+  const next = loadingEarth = new Earth(data, { road: data.src === 'tw' ? world.mat.road : world.plainRoad, lit: world.mat.lit, anisotropy: 4 });
+  mapProgress = 0; note('載入衛星圖…');
+  mapReady = next.load((p) => { if (loadingEarth === next) { mapProgress = p; note(`載入衛星圖 ${Math.round(p * 100)}%`); } })
+    .then(() => { if (loadingEarth !== next) return; loadingEarth = null; mapProgress = 1; note(''); swapEarth(next); });
+  mapReady.catch((e) => {
+    next.dispose(); if (loadingEarth !== next) return;
+    console.error(e); loadingEarth = null; note('衛星圖載入失敗，請檢查網路，再選一次地點。');
+  });
+  return mapReady;
+}
+let loadingEarth = null;
+function swapEarth(next) {
+  const old = earth; earth = next; world.setEarth(next); showView(); old?.dispose(); if (state === 'menu') game = newGame();
+}
+/** 衛星圖可以切換空拍／騎士視角；空拍時看不到儀表和後照鏡，改用 HUD 顯示車速與鏡頭畫面 */
+function showView() { world.aerial = store.get('aerial', true); $('viewMode').hidden = !earth; $('viewMode').textContent = world.aerial ? '騎士視角' : '空拍視角'; document.body.dataset.aerial = !!earth && world.aerial; }
+$('viewMode').addEventListener('click', () => { store.set('aerial', !world.aerial); showView(); });
+$('selfView').replaceWith(Object.assign(world.selfCanvas, { id: 'selfView' }));
+const note = (t) => { $('placeNote').textContent = t; };
+/** 開始前確定地圖好了；回傳 false 表示中途被取消或失敗（畫面上已說明） */
+async function waitMap(mine) {
+  if (place !== 'coast' && !earth && !loadingEarth) choosePlace(place); // 上次失敗，再試一次
+  const tick = setInterval(() => { if (mine === flow && mapProgress < 1) { say('載入衛星圖', `正在抓${PLACES.find((p) => p.id === place)?.name ?? ''}的影像與地形。已完成 ${Math.round(mapProgress * 100)}%`); bar(mapProgress); } }, 150);
+  try { await mapReady; } finally { clearInterval(tick); }
+  return mine === flow;
+}
+function mapFailed() { say('衛星圖載入失敗', '請檢查網路連線再試一次，或回主選單改選「海岸公路」。'); bar(0); $('readyRetry').hidden = false; }
+
 // ---- 流程 ----
 const MESSAGES = {
   missing: ['看不到你', '請坐到鏡頭前，讓頭和兩邊肩膀都進到虛線裡。'],
@@ -85,6 +126,7 @@ async function startCamera() {
     if (mine !== flow) { if (state === 'menu' || input === 'touch') camera.close(); return; }
     await loading;
     if (mine !== flow) return;
+    try { if (!await waitMap(mine)) return; } catch { if (mine === flow) mapFailed(); return; }
     calibrator = new Calibrator(); bar(0);
   } catch (e) {
     if (mine !== flow) return;
@@ -98,34 +140,43 @@ async function startCamera() {
     say(...why); bar(0); $('readyRetry').hidden = false;
   }
 }
-function startTouch() { flow++; calibrator = null; camera.close(); setInput('touch'); begin(); }
-function begin() { game = new Game(); shown = {}; control.reset(); count(3); }
+async function startTouch() {
+  const mine = ++flow; calibrator = null; camera.close(); setInput('touch');
+  if (place !== 'coast' && (!earth || loadingEarth)) {
+    $('readyRetry').hidden = true; setState('ready');
+    try { if (!await waitMap(mine)) return; } catch { if (mine === flow) mapFailed(); return; }
+  }
+  begin();
+}
+function begin() { game = newGame(); shown = {}; control.reset(); count(3); }
 function count(n) { countdown = n + 0.4; lastTick = 0; jumpNow = false; setState('count'); }
 function pause(title = '暫停', text = '') {
   if (state !== 'ride' && state !== 'count') return;
   $('pausedTitle').textContent = title; $('pausedText').textContent = text; $('recenter').hidden = input === 'touch'; setState('paused');
 }
 function resume() { lostSince = 0; count(2); }
-function menu() { flow++; calibrator = null; camera.close(); game = new Game(); setState('menu'); showBest(); }
-function showBest() { const b = store.get('best', 0); $('best').textContent = b ? `最高分 ${b.toLocaleString()}` : ''; }
+function menu() { flow++; calibrator = null; camera.close(); game = newGame(); setState('menu'); showBest(); }
+function showBest() { const b = store.get(bestKey(), 0); $('best').textContent = b ? `最高分 ${b.toLocaleString()}` : ''; }
 let recentering = false;
 function finish() {
-  const best = store.get('best', 0), record = game.score > best;
-  if (record) store.set('best', game.score);
-  $('overTitle').textContent = record ? '新紀錄！' : '時間到'; $('overScore').textContent = game.score.toLocaleString();
-  $('overStats').replaceChildren(...[['騎了', `${(game.s / 1000).toFixed(1)} 公里`], ['貼車超越', `${game.near} 次`], ['珍珠奶茶', `${game.teas} 杯`], ['摔車', `${game.crashes} 次`], ['最高分', store.get('best', 0).toLocaleString()]]
+  const best = store.get(bestKey(), 0), record = game.score > best, hands = input === 'arms' || input === 'stand';
+  if (record) store.set(bestKey(), game.score);
+  handsUp = new HandsUp(); $('handsHint').hidden = !hands || !camera.live;
+  $('overTitle').textContent = record ? '新紀錄！' : game.finished ? '騎完了！' : '時間到'; $('overScore').textContent = game.score.toLocaleString();
+  $('overStats').replaceChildren(...[['騎了', `${(game.s / 1000).toFixed(1)} 公里`], ['貼車超越', `${game.near} 次`], ['珍珠奶茶', `${game.teas} 杯`], ['摔車', `${game.crashes} 次`], ['最高分', store.get(bestKey(), 0).toLocaleString()]]
     .flatMap(([k, v]) => [Object.assign(document.createElement('dt'), { textContent: k }), Object.assign(document.createElement('dd'), { textContent: v })]));
   setState('over');
 }
 
 $('setup').addEventListener('submit', (e) => { e.preventDefault(); sound.start(); recentering = false; startCamera(); });
 for (const id of ['touch', 'readyTouch']) $(id).addEventListener('click', () => { sound.start(); startTouch(); });
-$('readyRetry').addEventListener('click', startCamera);
+$('readyRetry').addEventListener('click', () => (input === 'touch' ? startTouch() : startCamera()));
 for (const id of ['readyBack', 'quit', 'home']) $(id).addEventListener('click', menu);
 $('pause').addEventListener('click', () => pause());
 $('resume').addEventListener('click', resume);
 $('recenter').addEventListener('click', () => { recentering = true; calibrator = new Calibrator(); bar(0); setState('ready'); });
-$('again').addEventListener('click', () => { if (input !== 'touch' && !camera.live) { recentering = false; startCamera(); } else begin(); });
+const again = () => { if (input !== 'touch' && !camera.live) { recentering = false; startCamera(); } else begin(); };
+$('again').addEventListener('click', again);
 $('mute').addEventListener('click', () => { const m = sound.toggle(); $('mute').textContent = m ? '聲音關' : '聲音開'; $('mute').setAttribute('aria-pressed', m); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); sound.ctx?.suspend(); } else { sound.ctx?.resume(); camera.wakeUp(); } });
 addEventListener('resize', () => world.resize());
@@ -135,17 +186,17 @@ let shown = {};
 const text = (id, v) => { if (shown[id] !== v) { shown[id] = v; $(id).textContent = v; } };
 function toast(msg, bad = false) { const t = $('toast'); t.textContent = msg; t.className = ''; void t.offsetWidth; t.className = bad ? 'show bad' : 'show'; }
 function react(e) {
-  if (e.type !== 'over' || state === 'ride') sound.play(e);
+  if ((e.type !== 'over' && e.type !== 'finish') || state === 'ride') sound.play(e);
   if (e.type === 'near') toast(e.combo > 1 ? `貼車 ×${e.combo}  +${e.points}` : `貼車 +${e.points}`);
   if (e.type === 'tea' && e.high) toast('空中珍奶 +150');
   if (e.type === 'crash') { world.shake = 1; toast('撞到了！ 少 3 秒', true); }
   if (e.type === 'curb') world.shake = Math.max(world.shake, 0.18);
   if (e.type === 'land') world.shake = Math.max(world.shake, 0.25);
-  if (e.type === 'gate') toast(`${e.zone.name}  +${e.gain} 秒`);
-  if (e.type === 'over') finish();
+  if (e.type === 'gate') toast(`${earth ? `檢查站 ${game.stage}` : e.zone.name}  +${e.gain} 秒`);
+  if (e.type === 'over' || e.type === 'finish') finish();
 }
 function hud() {
-  text('time', String(Math.ceil(game.time))); text('score', game.score.toLocaleString()); text('combo', game.combo > 1 ? `連擊 ×${game.combo}` : '');
+  text('time', String(Math.ceil(game.time))); text('score', game.score.toLocaleString()); text('speed', String(Math.round(game.speed * 3.6))); text('combo', game.combo > 1 ? `連擊 ×${game.combo}` : '');
   text('zone', `下一站 ${Math.max(0, Math.ceil(STAGE - (game.s % STAGE)))} m`);
   const low = game.time < 10; if (shown.low !== low) { shown.low = low; document.querySelector('.time').classList.toggle('low', low); }
 }
@@ -156,10 +207,15 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000)); last = now;
   let poseDt = 0;
-  if (input !== 'touch' && (calibrator || state === 'ride' || state === 'count' || state === 'paused')) {
+  if (input !== 'touch' && (calibrator || state === 'ride' || state === 'count' || state === 'paused' || state === 'over')) {
     try { poseDt = camera.detect(now); } catch (e) { console.error(e); }
     if (poseDt) {
       const o = control.update(camera.features, poseDt); if (o.jump) jumpNow = true;
+      if (state === 'over' && !$('handsHint').hidden) {
+        const go = handsUp.update(camera.features, poseDt); $('handsBar').style.width = `${handsUp.progress * 100}%`;
+        text('handsText', handsUp.armed || handsUp.held ? '雙手舉高，再騎一次' : '先把雙手放下，再舉高就能再騎一次');
+        if (go) again();
+      }
       if (state !== 'ready') { camera.draw(world.selfCanvas); world.selfTexture.needsUpdate = true; }
     }
   }
@@ -176,7 +232,7 @@ function frame(now) {
     else if (now - camera.seenAt > 1500) pause('看不到你', '坐回鏡頭前，會自動繼續。'), lostSince = now;
   } else if (state === 'paused' && lostSince && camera.features && now - lostSince > 700) resume();
 
-  if (state === 'menu') { game.time = 45; for (const e of game.update(dt, autopilot(game))) if (e.type === 'crash') game.speed = 24; }
+  if (state === 'menu') { if (game.over) game = newGame(); game.time = 45; for (const e of game.update(dt, autopilot(game))) if (e.type === 'crash') game.speed = 24; }
   if (state === 'count') {
     countdown -= dt; const n = Math.ceil(countdown);
     if (n !== lastTick) { lastTick = n; if (n > 0) { $('count').textContent = n; sound.play({ type: 'tick' }); } }
@@ -184,6 +240,7 @@ function frame(now) {
   }
   if (state === 'ride') for (const e of game.update(dt, readInput())) react(e);
   if (state !== 'menu' && state !== 'boot') hud();
+  if (earth && shown.credit !== earth.credit) text('credit', earth.credit); else if (!earth) text('credit', '');
   sound.ride(game.speed, game.turbo, state === 'ride');
   if (state !== 'ready' || frames % 3 === 0) world.render(game, state === 'ride' || state === 'menu' ? dt : 0.0001, now / 1000);
   frames++;
@@ -197,8 +254,16 @@ function frame(now) {
   const show = () => { const arms = document.querySelector('[name=mode]:checked').value === 'arms'; for (const el of document.querySelectorAll('.moves')) el.hidden = (el.id === 'movesArms') !== arms; };
   for (const el of document.querySelectorAll('[name=mode]')) el.addEventListener('change', show);
   show();
+  const select = $('place');
+  for (const group of new Set(PLACES.map((p) => p.group))) {
+    const g = document.createElement('optgroup'); g.label = `真實衛星圖・${group}`; select.append(g);
+    for (const p of PLACES.filter((q) => q.group === group)) g.append(new Option(`${p.name}（${p.road}，${p.length / 1000} 公里）`, p.id));
+  }
+  select.addEventListener('change', () => { choosePlace(select.value).catch(() => {}); });
 }
-setInput('arms'); showBest(); setState('menu'); requestAnimationFrame(frame);
+setInput('arms'); showBest(); setState('menu');
+{ const saved = store.get('place', 'coast'); if (PLACES.some((p) => p.id === saved)) { $('place').value = saved; choosePlace(saved).catch(() => {}); } }
+ requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && self === top && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 // 測試與除錯用
-window.bikeLive = { get game() { return game; }, get state() { return state; }, get control() { return control; }, camera, world };
+window.bikeLive = { get game() { return game; }, get state() { return state; }, get control() { return control; }, get earth() { return earth; }, camera, world };

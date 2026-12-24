@@ -34,7 +34,7 @@ const tallUV = (i) => [i / 16, 0.5, (i + 1) / 16, 1];
 const wideUV = (i) => { const x = i % 4, y = Math.floor(i / 4); return [x / 4, 0.5 - (y + 1) / 8, (x + 1) / 4, 0.5 - y / 8]; };
 
 /** 柏油路貼圖，寬 15 公尺、長 SEG 公尺 */
-export function drawRoad(canvas) {
+export function drawRoad(canvas, slow = true) {
   const W = canvas.width = 1024, H = canvas.height = 2048, c = canvas.getContext('2d');
   const mx = W / 15, my = H / SEG, X = (m) => W / 2 + m * mx;
   c.fillStyle = '#4b4e52'; c.fillRect(0, 0, W, H);
@@ -49,7 +49,7 @@ export function drawRoad(canvas) {
   c.fillStyle = '#f4c21b'; c.fillRect(X(-6.95), 0, 10, H); c.fillRect(X(-6.7), 0, 10, H);
   c.fillStyle = '#f2f1ea'; c.fillRect(X(6.8), 0, 10, H);
   c.save(); c.translate(X(5.15), 15 * my); c.scale(1, 2.6 * my / mx * 0.9); // 路面「慢」字
-  c.font = `${2 * mx}px ${SIGN_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(242,241,234,.9)'; c.fillText('慢', 0, 0); c.restore();
+  c.font = `${2 * mx}px ${SIGN_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(242,241,234,.9)'; if (slow) c.fillText('慢', 0, 0); c.restore();
   for (const [x, z] of [[-4.6, 31], [2.4, 9]]) { c.save(); c.translate(X(x), z * my); c.scale(1, my / mx); c.beginPath(); c.arc(0, 0, 0.42 * mx, 0, 7); c.fillStyle = '#33363a'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#6b6f73'; c.stroke(); c.restore(); }
 }
 
@@ -230,6 +230,7 @@ export const ROUTES = {
 };
 /** 天空、霧、燈光。rim 是遠山高度（左邊是海，所以沒有山），glint 是海面反光 */
 export const LOOKS = {
+  earth: { top: '#2f86c9', mid: '#8fc8ea', low: '#dfeaf0', fog: '#cfdfe8', sky: '#eef7ff', ground: '#8e8a78', hemi: 2.1, sun: '#fff1d6', power: 2.3, dir: [-0.6, 0.8, 0.3], disc: [-0.5, 0.62, -1], rimL: -0.1, rimR: -0.1, rim: '#9fb4bd', sign: 0.95, glint: '#ffffff', beam: 0 },
   cliff: { top: '#1a7cc2', mid: '#7cc9ea', low: '#f4f6df', fog: '#c3e4e6', sky: '#e2f4ff', ground: '#8e8a70', hemi: 2.1, sun: '#fff1cf', power: 2.4, dir: [-0.6, 0.8, 0.3], disc: [-0.5, 0.42, -1], rimL: -0.02, rimR: 0.2, rim: '#7fa9a4', sign: 0.95, glint: '#f2fdf9', beam: 0 },
   beach: { top: '#2b8fc4', mid: '#a4dcea', low: '#ffedc4', fog: '#e6e8d2', sky: '#fff3dc', ground: '#a8946a', hemi: 2.1, sun: '#ffe0a0', power: 2.3, dir: [-0.8, 0.55, 0.2], disc: [-0.62, 0.3, -1], rimL: -0.02, rimR: 0.15, rim: '#8db3a4', sign: 0.95, glint: '#fffdf0', beam: 0 },
   harbor: { top: '#33658c', mid: '#f19a72', low: '#ffd78a', fog: '#eab083', sky: '#ffd2b0', ground: '#86685c', hemi: 1.75, sun: '#ff9a4e', power: 2.3, dir: [-0.8, 0.3, 0.1], disc: [-0.42, 0.075, -1], rimL: -0.02, rimR: 0.16, rim: '#a4685f', sign: 1, glint: '#ffd28a', beam: 0.25 },

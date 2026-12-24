@@ -107,6 +107,23 @@ export class Calibrator {
 // 抬手油門：側彎幾度算轉到底（標準靈敏度），以及手抬多高對應油門 0 和 1
 const FULL_LEAN = 25 * Math.PI / 180, LIFT_IDLE = -0.8, LIFT_FULL = 0.7;
 
+/** 騎完後「雙手舉高再騎一次」：要先放下過，再舉高並維持一下，才不會因為衝線時手還舉著就直接重來。 */
+export class HandsUp {
+  constructor(hold = 0.8) { this.hold = hold; this.armed = false; this.held = 0; this.low = 0; }
+  get progress() { return clamp(this.held / this.hold, 0, 1); }
+  /** 回傳 true 表示這一刻達成 */
+  update(f, dt) {
+    const lift = f?.lift ?? null;
+    if (!f) { this.held = 0; return false; }
+    if (lift === null || lift < 0.15) { this.held = 0; if ((this.low += dt) > 0.3) this.armed = true; return false; }
+    this.low = 0;
+    if (!this.armed || lift < 0.5) { this.held = Math.max(0, this.held - dt * 2); return false; }
+    this.held += dt;
+    if (this.held < this.hold) return false;
+    this.armed = false; return true;
+  }
+}
+
 /**
  * mode 'arms' ：iPad 架著，身體側彎多少就轉多少；雙手向兩側抬越高，車速越快。
  * mode 'stand'：iPad 架著，身體往哪邊倒就往哪邊騎，轉動手上的「把手」也算。

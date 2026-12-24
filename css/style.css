@@ -19,6 +19,18 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; min-height: 
 /* 指示牌 */
 .sign { background: var(--sign); border-radius: 22px; padding: 26px; box-shadow: inset 0 0 0 5px var(--sign), inset 0 0 0 9px var(--white), 0 18px 40px rgb(10 30 30 / .35); display: grid; gap: 14px; }
 .sign h2 { font: 44px/1.05 var(--display); }
+.place { display: grid; gap: 6px; }
+.place label { font-weight: 600; }
+.place select { appearance: none; -webkit-appearance: none; width: 100%; min-height: 48px; padding: 8px 44px 8px 14px; border: 0; border-radius: 10px; font: 600 17px/1.3 "PingFang TC", "Noto Sans TC", system-ui, sans-serif; color: var(--ink); text-overflow: ellipsis;
+  background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 12'%3E%3Cpath d='M2 2l8 8 8-8' fill='none' stroke='%2317211d' stroke-width='3'/%3E%3C/svg%3E") no-repeat right 14px center / 16px; }
+#placeNote:empty { display: none; } #placeNote { font-size: 15px; color: var(--yellow); }
+#credit { position: fixed; left: max(10px, env(safe-area-inset-left)); bottom: max(4px, env(safe-area-inset-bottom)); font-size: 11px; line-height: 1.3; pointer-events: none; text-shadow: 0 0 4px #000, 0 0 2px #000; z-index: 1; }
+#speedo, #selfView { display: none; position: absolute; left: max(22px, env(safe-area-inset-left)); }
+#speedo { bottom: max(30px, env(safe-area-inset-bottom)); font-size: 26px; } #speedo b { font-size: 84px; line-height: .9; font-weight: 400; }
+#selfView { bottom: 128px; width: 132px; height: 132px; border-radius: 50%; border: 4px solid var(--white); }
+[data-aerial=true] #speedo, [data-aerial=true]:not([data-input=touch]) #selfView { display: block; }
+[data-aerial=true][data-input=touch] #speedo { left: 0; right: 0; text-align: center; }
+#handsHint { display: grid; gap: 8px; text-align: center; font-weight: 600; }
 fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
 .row { grid-template-columns: repeat(3, 1fr); }
 legend { padding: 0 0 6px; font-weight: 600; }
