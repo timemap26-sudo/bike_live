@@ -260,8 +260,8 @@ export class World {
     this.earth = earth; this.look = null;
     if (earth) this.scene.add(earth.group);
     for (const s of this.segments) s.group.visible = !earth;
-    [this.scene.fog.near, this.scene.fog.far] = earth ? [900, 8000] : [40, 300];
-    this.camera.near = earth ? 0.2 : 0.12; this.camera.far = earth ? 12000 : 900;
+    [this.scene.fog.near, this.scene.fog.far] = earth ? (earth.wide ? [4000, 42000] : [900, 8000]) : [40, 300];
+    this.camera.near = earth ? 0.2 : 0.12; this.camera.far = earth ? (earth.wide ? 45000 : 12000) : 900;
     this.rearCamera.far = earth ? 6000 : 900; this.rearCamera.updateProjectionMatrix();
   }
 
@@ -296,7 +296,7 @@ export class World {
     } else if (high) { // 空拍視角：從後上方看著騎士，衛星圖看得比較完整
       const jolt = () => (Math.random() - 0.5) * this.shake * 0.5;
       this.heroMesh.position.set(g.x, g.y, 0); this.heroMesh.rotation.set(slope, 0, -g.lean * 0.6);
-      cam.position.set(g.x * 0.75 + jolt(), 11 + jolt(), 15); cam.rotation.set(-0.36 + slope, -g.curve * 14, -g.lean * 0.1);
+      cam.position.set(g.x * 0.75 + jolt(), (earth.wide ? 8.5 : 11) + jolt(), 15); cam.rotation.set((earth.wide ? -0.2 : -0.36) + slope, -g.curve * 14, -g.lean * 0.1);
       cam.fov += (Math.max(56, this.fov - 8) + fast * 10 - cam.fov) * Math.min(1, dt * 4);
     } else {
       const bump = Math.sin(time * 31) * 0.0035 * Math.min(1, g.speed / 20);

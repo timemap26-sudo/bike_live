@@ -77,3 +77,11 @@ test('抬手油門：車速跟著油門走，不耗氮氣', () => {
   for (let i = 1; i < v.length; i++) assert.ok(Math.abs(v[i] - v[i - 1] - (TURBO - v[0]) / 4) < 0.01, `${v}`);
   assert.equal(v[4], TURBO);
 });
+
+test('兜風：會自動跟車，煞車可以停下來，沒有圍欄', () => {
+  const g = new Game(seeded(3), null, true); g.entities = []; g.nextTraffic = g.nextTea = Infinity;
+  g.add('car', g.x, g.s + 60, { lane: 2, v: 15 }); run(g, 15, { ...idle, throttle: 1 });
+  const car = g.entities.find((e) => e.kind === 'car'); assert.ok(car.s > g.s && Math.abs(g.speed - car.v) < 1.5, `${g.speed} ${car.v}`);
+  run(g, 4, { ...idle, pace: -1 }); assert.equal(g.speed, 0); assert.equal(g.time, 45); assert.equal(g.crashes, 0);
+  const h = new Game(seeded(4), null, true); run(h, 60); assert.ok(!h.entities.some((e) => e.kind === 'barrier' || e.kind === 'cone'));
+});

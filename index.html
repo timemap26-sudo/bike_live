@@ -58,7 +58,13 @@
       <select id="place"><option value="coast">海岸公路（遊戲場景）</option></select>
       <p id="placeNote" role="status"></p>
     </div>
-    <fieldset>
+    <fieldset class="row two">
+      <legend>玩法</legend>
+      <label><input type="radio" name="drive" value="race" checked><span>闖關</span></label>
+      <label><input type="radio" name="drive" value="cruise"><span>兜風</span></label>
+      <p id="driveNote"><span class="race">計時、閃車、拚高分</span><span class="cruise">不計時、不會撞車，慢慢看風景</span></p>
+    </fieldset>
+    <fieldset class="ways">
       <legend>怎麼騎</legend>
       <label><input type="radio" name="mode" value="arms" checked><span><b>抬手油門</b>架在桌上，手越高越快</span></label>
       <label><input type="radio" name="mode" value="stand"><span><b>前趴衝刺</b>架在桌上，前後傾控速</span></label>
@@ -115,10 +121,11 @@
 <section id="over" class="screen">
   <div class="sign">
     <h2 id="overTitle">時間到</h2>
-    <p class="total"><b id="overScore">0</b> 分</p>
+    <p id="overTotal" class="total"><b id="overScore">0</b> 分</p>
     <dl id="overStats"></dl>
     <div id="handsHint" hidden><p id="handsText">雙手舉高，再騎一次</p><div class="bar"><i id="handsBar"></i></div></div>
     <button id="again" class="go" type="button">再騎一趟</button>
+    <button id="next" class="plain" type="button">騎下一個景點</button>
     <button id="home" class="plain" type="button">回主選單</button>
   </div>
 </section>

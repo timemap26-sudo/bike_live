@@ -1,5 +1,6 @@
 /* 介面語言取自台灣的公路標誌：綠底白框的指示牌、藍底圓形的遵行標誌、道路黃 */
 @font-face { font-family: "WDXL Lubrifont TC"; src: url("../fonts/lubrifont-coast.woff2") format("woff2"); font-display: swap; }
+@font-face { font-family: "WDXL Lubrifont TC"; src: url("../fonts/lubrifont-sights.woff2") format("woff2"); font-display: swap; unicode-range: U+A, U+2014, U+2026, U+4E26, U+4E8C, U+4E9E, U+4ED9, U+4FE1, U+512A, U+514B, U+515C, U+51F1, U+5207, U+5229, U+52A0, U+5317, U+5341, U+5354, U+5357, U+539F, U+5408, U+540D, U+570B, U+5712, U+57FA, U+5802, U+5834, U+58BE, U+5947, U+5973, U+59CB, U+5B89, U+5BAE, U+5BCC, U+5BE6, U+5C16, U+5CF0, U+5CF6, U+5CFD, U+5DBA, U+5DDE, U+5DE8, U+5DF4, U+5E02, U+5E03, U+5E06, U+5EAB, U+5EDF, U+5EE3, U+5F92, U+5FB7, U+5FF5, U+6025, U+6069, U+60E1, U+6148, U+6216, U+6293, U+62CD, U+62DA, U+63A7, U+64C7, U+6587, U+65AF, U+65E5, U+661F, U+666E, U+6676, U+66FC, U+672C, U+6797, U+6885, U+689D, U+68EE, U+69AD, U+69FD, U+6A02, U+6A4B, U+6B61, U+6B66, U+6C34, U+6CB3, U+6CC9, U+6CD5, U+6D0B, U+6D1B, U+6D1E, U+6D32, U+6E05, U+6E56, U+6EAA, U+6F6D, U+6F8E, U+6FB3, U+7011, U+7063, U+70C8, U+7136, U+723E, U+7279, U+745E, U+745F, U+746A, U+7518, U+767E, U+7687, U+76E7, U+771F, U+7891, U+78BA, U+793A, U+7A31, U+7ACB, U+7C64, U+7D22, U+7D42, U+7D93, U+7DA0, U+7DAD, U+7DEF, U+7FA9, U+8001, U+8056, U+820A, U+820D, U+821E, U+827E, U+82B3, U+83F2, U+840A, U+8499, U+85A9, U+85DD, U+8607, U+865F, U+86CB, U+8853, U+885B, U+8A08, U+8AAA, U+8AFE, U+8B77, U+8C37, U+8C61, U+8C6A, U+8C82, U+8CB4, U+8DDF, U+8DE8, U+9014, U+91D1, U+9435, U+947E, U+95D6, U+9676, U+969B, U+975E, U+9801, U+986F, U+98A8, U+9999, U+9B54, U+9B6F, U+9D5D, U+9E97, U+9ECE, U+9F3B, U+9F9C; }
 :root { --sign: #00754a; --deep: #005636; --white: #fdfefb; --yellow: #ffd21f; --blue: #1559a8; --ink: #17211d; --red: #e8472b;
   --display: "WDXL Lubrifont TC", "PingFang TC", "Noto Sans TC", sans-serif; color-scheme: light; }
 * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
@@ -32,7 +33,10 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; min-height: 
 [data-aerial=true][data-input=touch] #speedo { left: 0; right: 0; text-align: center; }
 #handsHint { display: grid; gap: 8px; text-align: center; font-weight: 600; }
 fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
-.row { grid-template-columns: repeat(3, 1fr); }
+.row { grid-template-columns: repeat(3, 1fr); } .two { grid-template-columns: 1fr 1fr; }
+#driveNote { grid-column: 1 / -1; font-size: 15px; } fieldset #driveNote span { display: none; padding: 0; min-height: 0; background: none; font: inherit; }
+[data-drive=race] #driveNote .race, [data-drive=cruise] #driveNote .cruise { display: block; }
+[data-drive=cruise] .score { display: none; }
 legend { padding: 0 0 6px; font-weight: 600; }
 fieldset label { position: relative; }
 fieldset input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
@@ -72,7 +76,7 @@ input:focus-visible + span { outline: 4px solid var(--yellow); outline-offset: 2
 #paused .sign, #over .sign { width: min(440px, 100%); }
 #pausedText:empty { display: none; }
 .total { font: 30px/1 var(--display); } .total b { font-size: 92px; font-weight: 400; color: var(--yellow); }
-dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; } dd { font: 24px/1.2 var(--display); text-align: right; }
+#overStats dd { text-wrap: balance; } dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; } dd { font: 24px/1.2 var(--display); text-align: right; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; display: none; font-family: var(--display); padding: max(16px, env(safe-area-inset-top)) max(22px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left)); text-shadow: 0 2px 8px rgb(10 25 30 / .7); }
 [data-state=ride] #hud, [data-state=count] #hud, [data-state=paused] #hud { display: block; }
@@ -97,10 +101,14 @@ dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; } dd { font:
 @media (max-width: 860px), (orientation: portrait) {
   #menu { grid-template: "title" 1fr "moves" auto "sign" auto / minmax(0, 1fr); gap: 20px; }
   #menu .sign { width: min(560px, 100%); justify-self: center; }
-  #menu fieldset:first-child { grid-template-columns: 1fr 1fr; }
-  #menu fieldset:first-child label:last-child { grid-column: 1 / -1; }
+  #menu .ways { grid-template-columns: 1fr 1fr; }
+  #menu .ways label:last-child { grid-column: 1 / -1; }
   #ready { grid-template-columns: minmax(0, 1fr); align-content: center; } #preview { max-height: 46vh; } #ready .sign p { min-height: 3em; }
 }
 @media (max-width: 520px) { .moves { gap: 6px; } .moves b { font-size: 20px; } .moves span { font-size: 13px; } .sign { padding: 20px; } .score b { font-size: 34px; } .time b { font-size: 42px; } #corner button { padding: 0 10px; font-size: 14px; } #mute { display: none; } }
+@media (max-height: 860px) and (min-width: 861px) and (orientation: landscape) { /* 橫放時選單要塞進一個畫面 */
+  #menu .sign { padding: 18px 22px; gap: 9px; } #menu .ways { gap: 5px; } #menu .ways span { padding: 5px 14px; min-height: 40px; } #menu .row span { padding: 4px; min-height: 40px; } #menu #driveNote span { min-height: 0; padding: 0; }
+  #menu legend { padding-bottom: 3px; } #menu .go { padding: 10px; } #menu .plain { min-height: 38px; }
+}
 @media (max-height: 640px) and (orientation: landscape) { #menu h1 { font-size: 96px; } .sign { padding: 18px; gap: 8px; } .moves svg { width: 64px; } .go { font-size: 26px; padding: 9px; } fieldset span { padding: 4px 12px; } .plain { min-height: 40px; } }
 @media (prefers-reduced-motion: reduce) { #toast.show { animation-timing-function: steps(1); } }

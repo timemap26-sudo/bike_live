@@ -10,6 +10,7 @@ export const ZONES = [
   { id: 'harbor', name: '夕陽漁港' },
   { id: 'moon', name: '月光海岸' },
 ];
+export const STROLL = 17; // 兜風時手放下的車速
 export const CRUISE = 32, TURBO = 52, BRAKE = 11;
 
 /** 目前檔位（1–6）與轉速比例（0–1），給儀表和引擎聲用 */
@@ -45,7 +46,11 @@ export const zoneOf = (s) => ZONES[stageOf(s) % ZONES.length];
 
 export class Game {
   /** route：真實路線（見 route.js），彎道照實際道路走，騎到終點就結束；沒給就是無盡的海岸公路 */
-  constructor(random = Math.random, route = null) { this.random = random; this.route = route; this.reset(); }
+  /** relaxed：兜風。不計時、不會撞車，彎道自動抵住離心力，騎到終點為止。 */
+  constructor(random = Math.random, route = null, relaxed = false) {
+    Object.assign(this, { random, route, relaxed, length: route?.length ?? (relaxed ? STAGE * ZONES.length : Infinity) });
+    this.reset();
+  }
 
   reset() {
     Object.assign(this, {
@@ -53,8 +58,8 @@ export class Game {
       curve: 0, hill: 0, bend: { from: 0, to: 0, hill: 0, until: 160 },
       time: this.route ? 60 : 45, score: 0, bonus: 0, energy: 45, combo: 0, comboTime: 0,
       safe: 0, crashes: 0, teas: 0, near: 0, turbo: false, throttle: null, over: false, finished: false,
-      stage: 0, nextGate: STAGE, nextId: 1, entities: [],
-      nextTraffic: 70, nextHazard: 260, nextTea: 90,
+      stage: 0, nextGate: this.relaxed ? this.length : STAGE, nextId: 1, entities: [],
+      nextTraffic: 70, nextHazard: this.relaxed ? Infinity : 260, nextTea: 90,
     });
     this.spawn();
   }
@@ -69,7 +74,7 @@ export class Game {
   spawn() {
     const horizon = this.s + VIEW;
     const level = Math.min(1, this.stage / 8);
-    while (this.nextGate < horizon && this.nextGate <= (this.route?.length ?? Infinity)) { this.add('gate', 0, this.nextGate); this.nextGate += STAGE; }
+    while (this.nextGate < horizon && this.nextGate <= this.length) { this.add('gate', 0, this.nextGate); this.nextGate += STAGE; }
     while (this.nextTraffic < horizon) {
       const lane = Math.floor(this.random() * 4);
       let kind = this.pick(TRAFFIC);
@@ -80,7 +85,7 @@ export class Game {
         this.add(kind, LANES[lane] + (kind === 'bike' ? (this.random() - 0.5) * 1.6 : 0), this.nextTraffic,
           { lane, v: LANE_SPEED[lane], tint: Math.floor(this.random() * 6) });
       }
-      this.nextTraffic += (36 - 15 * level) * (0.6 + this.random() * 0.8);
+      this.nextTraffic += (this.relaxed ? 75 : 36 - 15 * level) * (0.6 + this.random() * 0.8);
     }
     while (this.nextHazard < horizon) {
       const s = this.nextHazard;
@@ -135,21 +140,25 @@ export class Game {
     this.throttle = input.throttle ?? null;
     if (this.throttle === null) this.paceSpeed(dt, input);
     else {
-      const goal = BRAKE + (TURBO - BRAKE) * clamp(this.throttle, 0, 1);
+      const low = this.relaxed ? STROLL : BRAKE, goal = low + (TURBO - low) * clamp(this.throttle, 0, 1);
       this.turbo = goal > 44;
       this.speed += clamp(goal - this.speed, -20 * dt, (11 + 8 * this.throttle) * dt);
     }
 
+    if (this.relaxed) this.follow(dt);
+    const cap = this.route?.safeSpeed(this.s, this.relaxed ? 12 : 25) ?? Infinity; // 真實的髮夾彎會自動減速
+    if (this.speed > cap) this.speed = Math.max(cap, this.speed - 45 * dt);
+
     // 壓車：車身傾斜帶出橫移；彎道會把人往外甩
     this.lean += (clamp(input.steer, -1, 1) - this.lean) * Math.min(1, dt * 9);
     const grip = this.y > 0 ? 0.45 : 1;
-    const side = this.lean * (3 + 0.28 * this.speed) * grip - drift(this.curve, this.speed);
+    const side = this.lean * (3 + 0.28 * this.speed) * grip - (this.relaxed ? 0 : drift(this.curve, this.speed));
     const limit = ROAD_HALF - 0.45;
     this.x += side * dt;
     if (Math.abs(this.x) > limit) {
       this.x = clamp(this.x, -limit, limit);
-      if (this.speed > 18) this.speed -= 17 * dt; // 磨到路緣
-      events.push({ type: 'curb' });
+      if (this.speed > 18 && !this.relaxed) this.speed -= 17 * dt; // 磨到路緣
+      if (!this.relaxed) events.push({ type: 'curb' });
     }
 
     // 跳躍
@@ -172,18 +181,32 @@ export class Game {
     this.entities = this.entities.filter((e) => !e.gone && e.s > this.s - BEHIND);
     this.spawn();
 
-    if (this.route && this.s >= this.route.length) { // 騎完全程，剩下的時間換成分數
-      this.bonus += Math.ceil(this.time) * 20; this.score = Math.floor(this.s) + this.bonus;
+    if (this.s >= this.length) { // 騎完全程，剩下的時間換成分數
+      if (!this.relaxed) this.bonus += Math.ceil(this.time) * 20; this.score = Math.floor(this.s) + this.bonus;
       this.over = this.finished = true; events.push({ type: 'finish' });
       return events;
     }
-    this.time -= dt;
+    if (!this.relaxed) this.time -= dt;
     if (this.time <= 0) { this.time = 0; this.over = true; events.push({ type: 'over' }); }
     return events;
   }
 
+  /** 兜風時前面有車就自動跟車，換車道就能超過去 */
+  follow(dt) {
+    for (const e of this.entities) {
+      const k = KINDS[e.kind], gap = e.s - this.s - k.l - BIKE_L;
+      if (!k.moving || gap < -1 || gap > 25 || Math.abs(e.x - this.x) > k.w + BIKE_W + 0.3) continue;
+      const goal = e.v + Math.max(0, gap - 3) * 1.2;
+      if (this.speed > goal) this.speed = Math.max(goal, this.speed - 60 * dt);
+    }
+  }
+
   /** 前趴衝刺、後坐煞車的三段式車速 */
   paceSpeed(dt, input) {
+    if (this.relaxed) {
+      const goal = input.pace > 0 ? 40 : input.pace < 0 ? 0 : 22;
+      this.turbo = false; this.speed += clamp(goal - this.speed, -20 * dt, 9 * dt); return;
+    }
     this.turbo = input.pace > 0 && this.energy > 0 && this.y < 0.01 || (this.turbo && this.y > 0);
     if (this.turbo) this.energy = Math.max(0, this.energy - 22 * dt);
     const goal = this.turbo ? TURBO : input.pace > 0 ? CRUISE + 3 : input.pace < 0 ? BRAKE : CRUISE;
@@ -212,7 +235,7 @@ export class Game {
       if (k.marker) {
         if (!e.passed && this.s >= e.s) {
           e.passed = true;
-          if (this.route && e.s >= this.route.length) continue; // 終點
+          if (e.s >= this.length) continue; // 終點
           this.stage = stageOf(this.s);
           const gain = this.route ? 50 : Math.max(28, 42 - 2 * this.stage); // 真實路線以騎到終點為主，時間給寬一點
           this.time += gain;
@@ -233,7 +256,7 @@ export class Game {
           }
           continue;
         }
-        if (this.safe <= 0 && this.y < k.h * 0.8) {
+        if (this.safe <= 0 && this.y < k.h * 0.8 && !this.relaxed) {
           this.crashes++; this.safe = 2.2; this.speed = 4; this.combo = 0;
           this.time = Math.max(0.01, this.time - 3);
           e.hit = true; e.passed = true;
@@ -244,7 +267,7 @@ export class Game {
       }
       if (k.moving && !e.passed && this.s > e.s + k.l) {
         e.passed = true;
-        if (dx - k.w - BIKE_W < 0.95 && this.safe <= 0 && this.speed > 22) {
+        if (!this.relaxed && dx - k.w - BIKE_W < 0.95 && this.safe <= 0 && this.speed > 22) {
           this.near++; this.combo = Math.min(9, this.combo + 1); this.comboTime = 4;
           const points = 50 * this.combo;
           this.bonus += points; this.energy = Math.min(100, this.energy + 8);
