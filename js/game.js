@@ -46,9 +46,9 @@ export const zoneOf = (s) => ZONES[stageOf(s) % ZONES.length];
 
 export class Game {
   /** route：真實路線（見 route.js），彎道照實際道路走，騎到終點就結束；沒給就是無盡的海岸公路 */
-  /** relaxed：兜風。不計時、不會撞車，彎道自動抵住離心力，騎到終點為止。 */
-  constructor(random = Math.random, route = null, relaxed = false) {
-    Object.assign(this, { random, route, relaxed, length: route?.length ?? (relaxed ? STAGE * ZONES.length : Infinity) });
+  /** relaxed：兜風。不計時、不會撞車，彎道自動抵住離心力，騎到終點為止。traffic：路上有沒有其他車。 */
+  constructor(random = Math.random, route = null, relaxed = false, traffic = true) {
+    Object.assign(this, { random, route, relaxed, traffic, length: route?.length ?? (relaxed ? STAGE * ZONES.length : Infinity) });
     this.reset();
   }
 
@@ -59,7 +59,7 @@ export class Game {
       time: this.route ? 60 : 45, score: 0, bonus: 0, energy: 45, combo: 0, comboTime: 0,
       safe: 0, crashes: 0, teas: 0, near: 0, turbo: false, throttle: null, over: false, finished: false,
       stage: 0, nextGate: this.relaxed ? this.length : STAGE, nextId: 1, entities: [],
-      nextTraffic: 70, nextHazard: this.relaxed ? Infinity : 260, nextTea: 90,
+      nextTraffic: this.traffic ? 70 : Infinity, nextHazard: this.relaxed ? Infinity : 260, nextTea: 90,
     });
     this.spawn();
   }

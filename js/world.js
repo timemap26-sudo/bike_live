@@ -237,6 +237,10 @@ export class World {
 
   syncEntities(g, time) {
     const alive = new Set(), earth = this.earth;
+    if (this.shownGame !== g) { // 新的一局編號會重頭算，先收掉上一局的模型，不然會張冠李戴
+      for (const m of this.entities.values()) { this.scene.remove(m); this.pools[m.userData.key].push(m); }
+      this.entities.clear(); this.shownGame = g;
+    }
     for (const e of g.entities) {
       const z = -(e.s - g.s); if (z < -310) continue;
       const at = earth?.locate(e.s, e.x);
