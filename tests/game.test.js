@@ -85,3 +85,12 @@ test('兜風：會自動跟車，煞車可以停下來，沒有圍欄', () => {
   run(g, 4, { ...idle, pace: -1 }); assert.equal(g.speed, 0); assert.equal(g.time, 45); assert.equal(g.crashes, 0);
   const h = new Game(seeded(4), null, true); run(h, 60); assert.ok(!h.entities.some((e) => e.kind === 'barrier' || e.kind === 'cone'));
 });
+
+test('關掉其他車：整趟都沒有車，闖關仍有圍欄或三角錐', () => {
+  for (const relaxed of [false, true]) {
+    const g = new Game(seeded(5), null, relaxed, false), kinds = new Set();
+    for (let i = 0; i < 40 * 60 && !g.over; i++) { g.update(DT, idle); for (const e of g.entities) kinds.add(e.kind); }
+    assert.ok(![...kinds].some((k) => KINDS[k].moving), `${[...kinds]}`);
+    assert.ok(kinds.has('tea')); assert.equal(kinds.has('cone') || kinds.has('barrier'), !relaxed);
+  }
+});

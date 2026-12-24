@@ -35,6 +35,10 @@ button { font: inherit; color: inherit; border: 0; cursor: pointer; min-height: 
 fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
 .row { grid-template-columns: repeat(3, 1fr); } .two { grid-template-columns: 1fr 1fr; }
 #driveNote { grid-column: 1 / -1; font-size: 15px; } fieldset #driveNote span { display: none; padding: 0; min-height: 0; background: none; font: inherit; }
+.switch { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; min-height: 40px; font-weight: 600; }
+.switch i { flex: none; order: 1; margin-left: auto; width: 60px; height: 34px; border-radius: 17px; background: var(--deep); box-shadow: inset 0 0 0 2px var(--white); }
+.switch i::after { content: ""; display: block; width: 24px; height: 24px; margin: 5px; border-radius: 50%; background: var(--white); transition: transform .15s; }
+.switch input:checked + i { background: var(--yellow); } .switch input:checked + i::after { transform: translateX(26px); background: var(--ink); } .switch input:focus-visible + i { outline: 4px solid var(--yellow); outline-offset: 2px; }
 [data-drive=race] #driveNote .race, [data-drive=cruise] #driveNote .cruise { display: block; }
 [data-drive=cruise] .score { display: none; }
 legend { padding: 0 0 6px; font-weight: 600; }

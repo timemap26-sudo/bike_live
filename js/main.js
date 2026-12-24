@@ -64,9 +64,10 @@ function readInput() {
 
 // ---- 選地點 ----
 let drive = store.get('drive', 'race'); // race 闖關、cruise 兜風
-const newGame = () => new Game(Math.random, earth?.route ?? null, drive === 'cruise');
+let traffic = store.get('traffic', true); // 路上有沒有其他車
+const newGame = () => new Game(Math.random, earth?.route ?? null, drive === 'cruise', traffic);
 function setDrive(d) { drive = d; store.set('drive', d); document.body.dataset.drive = d; showBest(); if (state === 'menu') game = newGame(); }
-const bestKey = () => (place === 'coast' ? 'best' : `best.${place}`);
+const bestKey = () => (place === 'coast' ? 'best' : `best.${place}`) + (traffic ? '' : '.empty'); // 沒有車比較好騎，紀錄分開算
 /** 換地點。衛星圖載入完才換過去；失敗就留在原地並讓 mapReady 失敗。 */
 function choosePlace(id) {
   const data = PLACES.find((p) => p.id === id); place = data ? id : 'coast'; store.set('place', place);
@@ -281,6 +282,8 @@ function frame(now) {
   show();
   pick('drive', drive); document.body.dataset.drive = drive;
   for (const el of document.querySelectorAll('[name=drive]')) el.addEventListener('change', () => setDrive(el.value));
+  $('traffic').checked = traffic;
+  $('traffic').addEventListener('change', (e) => { traffic = e.target.checked; store.set('traffic', traffic); showBest(); if (state === 'menu') game = newGame(); });
   const select = $('place');
   for (const group of new Set(PLACES.map((p) => p.group))) {
     const g = document.createElement('optgroup'); g.label = `真實衛星圖・${group}`; select.append(g);
@@ -288,7 +291,7 @@ function frame(now) {
   }
   select.addEventListener('change', () => { choosePlace(select.value).catch(() => {}); });
 }
-setInput('arms'); showBest(); setState('menu');
+setInput('arms'); showBest(); setState('menu'); game = newGame();
 { const saved = store.get('place', 'coast'); if (PLACES.some((p) => p.id === saved)) { $('place').value = saved; choosePlace(saved).catch(() => {}); } }
  requestAnimationFrame(frame);
 if ('serviceWorker' in navigator && self === top && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
