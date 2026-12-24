@@ -214,9 +214,10 @@ export class World {
     }
     c.fillStyle = '#f4fff7'; c.textBaseline = 'alphabetic'; c.textAlign = 'right'; c.font = `160px ${SIGN_FONT}`; c.fillText(Math.round(g.speed * 3.6), 330, 214);
     c.textAlign = 'left'; c.font = `40px ${SIGN_FONT}`; c.fillStyle = '#9fb7bd'; c.fillText('km/h', 344, 212);
-    c.fillText(g.turbo ? '衝刺中' : g.energy > 5 ? '可衝刺' : '沒氮氣', 344, 140);
+    const arms = g.throttle !== null, level = arms ? g.throttle * 100 : g.energy; // 抬手油門：下排改顯示油門大小
+    c.fillText(arms ? '油門' : g.turbo ? '衝刺中' : g.energy > 5 ? '可衝刺' : '沒氮氣', 344, 140);
     c.fillStyle = '#ffd21f'; c.textAlign = 'center'; c.font = `140px ${SIGN_FONT}`; c.fillText(gear, 560, 208);
-    for (let i = 0; i < 20; i++) { c.fillStyle = i * 5 < g.energy ? (g.turbo ? '#ff7a3c' : '#38b6e0') : '#1c2c33'; c.fillRect(24 + i * 29.8, 236, 24, 32); }
+    for (let i = 0; i < 20; i++) { c.fillStyle = i * 5 < level ? (g.turbo ? '#ff7a3c' : '#38b6e0') : '#1c2c33'; c.fillRect(24 + i * 29.8, 236, 24, 32); }
     this.dashTexture.needsUpdate = true;
   }
 

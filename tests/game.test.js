@@ -70,3 +70,10 @@ test('車流不會互相穿過，自動駕駛能過至少一關', () => {
   }
   assert.ok(cleared >= 18, `${cleared}/20`);
 });
+
+test('抬手油門：車速跟著油門走，不耗氮氣', () => {
+  const at = (throttle) => { const g = empty(), energy = g.energy; run(g, 6, { ...idle, throttle }); assert.equal(g.energy, energy); return g.speed; };
+  const v = [0, 0.25, 0.5, 0.75, 1].map(at);
+  for (let i = 1; i < v.length; i++) assert.ok(Math.abs(v[i] - v[i - 1] - (TURBO - v[0]) / 4) < 0.01, `${v}`);
+  assert.equal(v[4], TURBO);
+});
